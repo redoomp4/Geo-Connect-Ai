@@ -35,11 +35,13 @@ class PipelineConfig:
     layer_jtr: Any = None
     layer_sltr: Optional[Any] = None
     layer_app: Any = None
+    layer_tiang: Optional[Any] = None
 
     field_id_gardu: Optional[str] = None
     field_id_jtr: Optional[str] = None
     field_id_sltr: Optional[str] = None
     field_id_app: Optional[str] = None
+    field_id_tiang: Optional[str] = None
 
     toleransi: ToleransiConfig = field(default_factory=ToleransiConfig)
     crs_kerja_auth_id: Optional[str] = None
@@ -49,6 +51,7 @@ class PipelineConfig:
     proses_anomali_app: bool = True
     proses_styling: bool = True
     proses_layer_group: bool = True
+    sltr_berantai: bool = False
 
 
 @dataclass

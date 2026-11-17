@@ -54,6 +54,7 @@ from .styler import (
     terapkan_style_tiang,
 )
 from .usulan import buat_sltr_usulan
+from .sltr_berantai import buat_sltr_berantai
 from .validator import ambil_nilai_id, validasi_data
 
 
@@ -441,24 +442,55 @@ def jalankan_pipeline(
                 sltr_aktif = [s for s in sltr_dengan_uid if s.id() in aktif_penuh_ids]
                 jaringan_target_usulan.extend(sltr_aktif)
 
-            hasil_usulan = buat_sltr_usulan(
-                daftar_app_anomali=hasil_anomali.detail_app,
-                daftar_jaringan_aktif=jaringan_target_usulan,
-                app_usulan_maks_m=config.toleransi.app_usulan_maks_m,
-                field_id_jaringan=config.field_id_jtr,
-                crs=crs_kerja,
-                daftar_sltr_asli=fitur_sltr,
-                field_id_sltr=config.field_id_sltr,
-            )
-            hasil.layer_sltr_usulan = hasil_usulan.layer_hasil
-            sltr_usulan_dibuat = hasil_usulan.jumlah_usulan
-            app_tanpa_usulan = hasil_usulan.jumlah_tanpa_usulan
+            if getattr(config, "sltr_berantai", False):
+                id_tidak_ada = {
+                    str(item["id_app"])
+                    for item in hasil_anomali.detail_app
+                    if item.get("status") == "TIDAK ADA"
+                }
+                app_untuk_rantai = [
+                    f for f in fitur_app
+                    if str(ambil_nilai_id(f, config.field_id_app)) in id_tidak_ada
+                ]
+                hasil_berantai = buat_sltr_berantai(
+                    daftar_app=app_untuk_rantai,
+                    daftar_jaringan_aktif=jaringan_target_usulan,
+                    daftar_tiang=fitur_tiang,
+                    maks_jarak_sumber_m=config.toleransi.app_usulan_maks_m,
+                    field_id_app=config.field_id_app,
+                    field_id_jaringan=config.field_id_jtr,
+                    field_id_tiang=config.field_id_tiang,
+                    crs=crs_kerja,
+                )
+                hasil.layer_sltr_usulan = hasil_berantai.layer_hasil
+                sltr_usulan_dibuat = hasil_berantai.jumlah_app_tersambung
+                app_tanpa_usulan = hasil_berantai.jumlah_app_tanpa_usulan
+                log_pesan(
+                    f"Usulan SLTR Berantai (1 In, Maks 1 Out): {sltr_usulan_dibuat} APP tersambung dalam "
+                    f"{hasil_berantai.jumlah_rantai} rantai, {app_tanpa_usulan} tanpa usulan | "
+                    f"ML Link-Prediction (Akurasi: {hasil_berantai.akurasi_model_ml:.1%}, Rata Skor: {hasil_berantai.rata_skor_ml:.3f}).",
+                    "SUCCESS",
+                    log_cb,
+                )
+            else:
+                hasil_usulan = buat_sltr_usulan(
+                    daftar_app_anomali=hasil_anomali.detail_app,
+                    daftar_jaringan_aktif=jaringan_target_usulan,
+                    app_usulan_maks_m=config.toleransi.app_usulan_maks_m,
+                    field_id_jaringan=config.field_id_jtr,
+                    crs=crs_kerja,
+                    daftar_sltr_asli=fitur_sltr,
+                    field_id_sltr=config.field_id_sltr,
+                )
+                hasil.layer_sltr_usulan = hasil_usulan.layer_hasil
+                sltr_usulan_dibuat = hasil_usulan.jumlah_usulan
+                app_tanpa_usulan = hasil_usulan.jumlah_tanpa_usulan
 
-            log_pesan(
-                f"Usulan SLTR: { len(fitur_sltr) } SLTR asli disalin, {sltr_usulan_dibuat} usulan baru dibuat ke jaringan aktif, {app_tanpa_usulan} tanpa usulan (jarak > {config.toleransi.app_usulan_maks_m}m).",
-                "SUCCESS",
-                log_cb,
-            )
+                log_pesan(
+                    f"Usulan SLTR: { len(fitur_sltr) } SLTR asli disalin, {sltr_usulan_dibuat} usulan baru dibuat ke jaringan aktif, {app_tanpa_usulan} tanpa usulan (jarak > {config.toleransi.app_usulan_maks_m}m).",
+                    "SUCCESS",
+                    log_cb,
+                )
 
         if cek_batal():
             return hasil

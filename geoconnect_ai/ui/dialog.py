@@ -583,12 +583,15 @@ class GeoConnectAIDialog(QDialog):
         self.chk_styling.setChecked(True)
         self.chk_group = QCheckBox("Kelompokkan ke Layer Group", gb_proses)
         self.chk_group.setChecked(True)
+        self.chk_sltr_berantai = QCheckBox("SLTR Berantai (1 Input, Maks 1 Output)", gb_proses)
+        self.chk_sltr_berantai.setChecked(False)
 
         vbox_proses.addWidget(self.chk_snapping)
         vbox_proses.addWidget(self.chk_dangling)
         vbox_proses.addWidget(self.chk_anomali)
         vbox_proses.addWidget(self.chk_styling)
         vbox_proses.addWidget(self.chk_group)
+        vbox_proses.addWidget(self.chk_sltr_berantai)
 
         left_layout.addWidget(gb_proses)
         left_layout.addStretch()
@@ -1003,6 +1006,7 @@ class GeoConnectAIDialog(QDialog):
         self.settings.setValue("GeoConnectAI/proses_anomali", self.chk_anomali.isChecked())
         self.settings.setValue("GeoConnectAI/proses_styling", self.chk_styling.isChecked())
         self.settings.setValue("GeoConnectAI/proses_group", self.chk_group.isChecked())
+        self.settings.setValue("GeoConnectAI/sltr_berantai", self.chk_sltr_berantai.isChecked())
 
     def _muat_pengaturan(self):
         """Memuat pengaturan pengguna terakhir dari QgsSettings."""
@@ -1020,6 +1024,7 @@ class GeoConnectAIDialog(QDialog):
         self.chk_anomali.setChecked(self.settings.value("GeoConnectAI/proses_anomali", True, type=bool))
         self.chk_styling.setChecked(self.settings.value("GeoConnectAI/proses_styling", True, type=bool))
         self.chk_group.setChecked(self.settings.value("GeoConnectAI/proses_group", True, type=bool))
+        self.chk_sltr_berantai.setChecked(self.settings.value("GeoConnectAI/sltr_berantai", False, type=bool))
 
     def _jalankan_proses(self):
         """Menjalankan seluruh alur pemrosesan pipeline dalam satu klik."""
@@ -1050,6 +1055,7 @@ class GeoConnectAIDialog(QDialog):
         config.proses_anomali_app = self.chk_anomali.isChecked()
         config.proses_styling = self.chk_styling.isChecked()
         config.proses_layer_group = self.chk_group.isChecked()
+        config.sltr_berantai = self.chk_sltr_berantai.isChecked()
 
         self.is_running = True
         self.cancel_requested = False

@@ -18,8 +18,16 @@ __pycache__/
 Thumbs.db
 .DS_Store
 
-# Build artifacts (ZIP bisa di-rebuild via tools/buat_zip.py)
-geoconnect_ai.zip
+# Build artifacts (ZIP di root bisa di-rebuild via tools/buat_zip.py)
+/geoconnect_ai.zip
+!docs/geoconnect_ai.zip
 
 # QGIS symbology database (lokal)
 symbology-style.db
+
+# Data internal / rahasia (DILARANG di-push ke publik - UU PDP & NDA)
+*.gdb/
+*.gdb.zip
+MyProject1.gdb*
+SBJ0045/
+.agent/

@@ -1,0 +1,66 @@
+{
+  "sumber_kalibrasi": "Kalibrasi Statistik Jaringan TR",
+  "jumlah_sampel_sltr": 178906,
+  "panjang_bentangan_m": {
+    "min": 0.11,
+    "median": 15.92,
+    "mean": 20.42,
+    "p90": 36.66,
+    "p95": 47.3,
+    "p99": 91.08
+  },
+  "panjang_sumber_ke_app1_m": {
+    "jumlah_sampel": 64284,
+    "median": 21.53,
+    "p95": 50.13
+  },
+  "panjang_app_ke_app_m": {
+    "jumlah_sampel": 114558,
+    "median": 12.87,
+    "p95": 45.28
+  },
+  "tarikan_per_rantai": {
+    "jumlah_sampel": 64032,
+    "median": 1,
+    "p90": 6,
+    "p95": 9
+  },
+  "rekomendasi": {
+    "maks_jarak_sumber_m": 50.1,
+    "maks_jarak_antar_app_m": 45.3,
+    "maks_deret_per_rantai": 9,
+    "maks_degree_app": 2
+  },
+  "waktu_kalibrasi_detik": 0.32,
+  "model_ml": {
+    "algoritma": "Logistic Regression Link-Prediction (L2-Regularized)",
+    "fitur": [
+      "jarak_norm",
+      "rasio_sumber",
+      "keselarasan_arah",
+      "kecocokan_atribut"
+    ],
+    "weights": [
+      -1.198871,
+      -0.72259,
+      0.800034,
+      4.725991
+    ],
+    "bias": -2.439496,
+    "evaluasi": {
+      "jumlah_sampel_total": 463,
+      "jumlah_train": 370,
+      "jumlah_validasi": 93,
+      "accuracy": 0.9677,
+      "precision": 0.9375,
+      "recall": 1.0,
+      "f1_score": 0.9677,
+      "confusion_matrix": {
+        "tp": 45,
+        "fp": 3,
+        "tn": 45,
+        "fn": 0
+      }
+    }
+  }
+}
