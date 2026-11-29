@@ -32,7 +32,7 @@ except ImportError:
     QVariant = None
 
 from .nearest import cari_terdekat
-from .validator import ambil_nilai_id
+from .validator import ambil_nilai_id, buat_field_qgis, tambah_fitur_memori_aman
 
 
 class HasilDangling:
@@ -47,14 +47,33 @@ class HasilDangling:
         self.detail_dangling: List[Dict[str, Any]] = []
 
 
+_METODE_BUKAN_DANGLING = {"SAMBUNG_TIANG", "GARIS_BARU_GARDU"}
+
+
+def _ambil_metode_jtr(fitur: Any) -> str:
+    """Mengambil nilai kolom METODE dari fitur JTR hasil snapping jika tersedia."""
+    if hasattr(fitur, "fields") and hasattr(fitur, "attribute"):
+        idx = fitur.fields().indexOf("METODE")
+        if idx != -1:
+            val = fitur.attribute(idx)
+            return str(val or "").strip().upper()
+    return ""
+
+
 def deteksi_dangling(
     daftar_jtr: List[Any],
     daftar_gardu: List[Any],
     epsilon_m: float = 0.05,
     field_id_jtr: Optional[str] = None,
     field_id_gardu: Optional[str] = None,
+    titik_terminal: Optional[List[Any]] = None,
 ) -> List[Dict[str, Any]]:
-    """Mendeteksi seluruh ujung dangling pada kumpulan segmen JTR."""
+    """Mendeteksi seluruh ujung dangling pada kumpulan segmen JTR.
+
+    Segmen penghubung Gardu hasil snapping (`SAMBUNG_TIANG`, `GARIS_BARU_GARDU`)
+    serta ujung yang sudah menempel tepat di Gardu atau titik terminal SLTR/Tiang
+    yang diberikan tidak dianggap sebagai ujung dangling.
+    """
     if not daftar_jtr:
         return []
 
@@ -87,16 +106,30 @@ def deteksi_dangling(
 
     for j_idx, j in enumerate(daftar_jtr, start=1):
         fid_j = j.id() if hasattr(j, "id") and j.id() > 0 else j_idx
+        if _ambil_metode_jtr(j) in _METODE_BUKAN_DANGLING:
+            continue
         jid_val = ambil_nilai_id(j, field_id_jtr)
         geom_j = j.geometry() if hasattr(j, "geometry") else None
         if geom_j is None or geom_j.isNull() or geom_j.isEmpty():
             continue
 
-        pts = geom_j.asPolyline() if hasattr(geom_j, "asPolyline") else []
-        if not pts:
-            multi = geom_j.asMultiPolyline() if hasattr(geom_j, "asMultiPolyline") else []
-            if multi and len(multi) > 0:
-                pts = list(multi[0])
+        pts = []
+        try:
+            if hasattr(geom_j, "isMultipart") and geom_j.isMultipart():
+                multi = geom_j.asMultiPolyline() if hasattr(geom_j, "asMultiPolyline") else []
+                if multi and len(multi) > 0:
+                    pts = list(multi[0])
+            elif hasattr(geom_j, "asPolyline"):
+                pts = list(geom_j.asPolyline())
+        except Exception:
+            pts = []
+        if not pts and hasattr(geom_j, "asMultiPolyline"):
+            try:
+                multi = geom_j.asMultiPolyline()
+                if multi and len(multi) > 0:
+                    pts = list(multi[0])
+            except Exception:
+                pts = []
 
         if len(pts) < 2:
             continue
@@ -175,10 +208,10 @@ def sambung_dangling(
         )
         pr = layer_dangling.dataProvider()
         fields = QgsFields()
-        fields.append(QgsField("ID_JTR", QVariant.String if QVariant else 10, len=50))
-        fields.append(QgsField("ID_TARGET", QVariant.String if QVariant else 10, len=50))
-        fields.append(QgsField("JARAK_M", QVariant.Double if QVariant else 6, prec=3))
-        fields.append(QgsField("STATUS", QVariant.String if QVariant else 10, len=15))
+        fields.append(buat_field_qgis("ID_JTR", "string"))
+        fields.append(buat_field_qgis("ID_TARGET", "string"))
+        fields.append(buat_field_qgis("JARAK_M", "double", prec=3))
+        fields.append(buat_field_qgis("STATUS", "string"))
         pr.addAttributes(fields)
         layer_dangling.updateFields()
 
@@ -223,7 +256,11 @@ def sambung_dangling(
                 QgsPointXY(pt_target.x(), pt_target.y()),
             ]) if QgsGeometry else None
 
-            f_penghubung = QgsFeature(idx_dang) if QgsFeature else None
+            f_penghubung = (
+                QgsFeature(layer_dangling.fields())
+                if (QgsFeature and layer_dangling is not None)
+                else (QgsFeature(idx_dang) if QgsFeature else None)
+            )
             if f_penghubung is not None:
                 f_penghubung.setGeometry(geom_penghubung)
                 f_penghubung.setAttributes([
@@ -253,8 +290,7 @@ def sambung_dangling(
             })
 
     if layer_dangling is not None and daftar_fitur_baru:
-        layer_dangling.dataProvider().addFeatures(daftar_fitur_baru)
-        layer_dangling.updateExtents()
+        tambah_fitur_memori_aman(layer_dangling, daftar_fitur_baru)
         hasil.fitur_penghubung = list(layer_dangling.getFeatures())
     else:
         hasil.fitur_penghubung = daftar_fitur_baru

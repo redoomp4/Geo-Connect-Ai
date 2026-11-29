@@ -177,10 +177,11 @@ def ekspor_semua_hasil(
     """
     hasil_ekspor = {}
     daftar_layer = [
-        ("JTR_Snapping", hasil_pipeline.layer_jtr_snapped),
-        ("Penyambungan_Dangling", hasil_pipeline.layer_dangling),
+        ("JTR_Final", hasil_pipeline.layer_jtr_snapped),
+        ("SLTR_Final", hasil_pipeline.layer_sltr_usulan),
         ("APP_Anomali", hasil_pipeline.layer_app_anomali),
-        ("SLTR_Usulan", hasil_pipeline.layer_sltr_usulan),
+        ("Tiang_TR", getattr(hasil_pipeline, "layer_tiang_hasil", None)),
+        ("Gardu_Distribusi", getattr(hasil_pipeline, "layer_gardu_hasil", None)),
     ]
 
     fmt_key = format_nama.upper()

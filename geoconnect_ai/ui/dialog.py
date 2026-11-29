@@ -13,17 +13,24 @@ from typing import Optional
 try:
     from qgis.core import (
         QgsCoordinateReferenceSystem,
+        QgsFeature,
+        QgsFeatureRequest,
+        QgsField,
+        QgsFields,
+        QgsGeometry,
         QgsMapLayerProxyModel,
         QgsProject,
+        QgsRectangle,
         QgsSettings,
         QgsVectorLayer,
+        QgsWkbTypes,
     )
     from qgis.gui import (
         QgsFieldComboBox,
         QgsMapLayerComboBox,
     )
     from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QCoreApplication
-    from qgis.PyQt.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPen, QTextCharFormat
+    from qgis.PyQt.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPen, QPolygonF, QTextCharFormat
     from qgis.PyQt.QtWidgets import (
         QApplication,
         QCheckBox,
@@ -53,9 +60,20 @@ except ImportError:
     pass
 
 from ..core.config import PipelineConfig, ToleransiConfig
+from ..core.crs_utils import pastikan_crs_layer
+from ..core.excel_importer import (
+    baca_sheets_excel_csv,
+    deteksi_kolom_koordinat,
+    deteksi_peran_dari_kolom_master,
+    deteksi_peran_dari_teks,
+    impor_tabel_koordinat_otomatis,
+    is_format_sincal,
+)
 from ..core.exporter import ekspor_semua_hasil
 from ..core.pipeline import jalankan_pipeline
 from ..core.reporter import buat_laporan_excel, buat_ringkasan_teks
+from ..core.styler import terapkan_simbol_aset_pln
+from ..core.validator import tambah_fitur_memori_aman
 
 
 # Helper fungsi kompatibilitas PyQt5 vs PyQt6
@@ -116,6 +134,33 @@ class PratinjauKanvasWidget(QWidget):
         self.layer_gardu = layer_gardu
         self.update()
 
+    @staticmethod
+    def _gambar_segitiga_gardu(p: QPainter, pt: QPointF, r: float):
+        """Menggambar simbol Segitiga Kerucut (ujung runcing di atas) untuk Gardu."""
+        poli = QPolygonF([
+            QPointF(pt.x(), pt.y() - r * 1.15),
+            QPointF(pt.x() + r * 1.0, pt.y() + r * 0.85),
+            QPointF(pt.x() - r * 1.0, pt.y() + r * 0.85),
+        ])
+        p.drawPolygon(poli)
+
+    @staticmethod
+    def _ambil_titik_preview(geom):
+        if geom is None or geom.isEmpty():
+            return None
+        try:
+            if geom.type() == QgsWkbTypes.PolygonGeometry:
+                g_pt = geom.pointOnSurface()
+                if g_pt is None or g_pt.isEmpty():
+                    g_pt = geom.centroid()
+                return g_pt.asPoint() if g_pt and not g_pt.isEmpty() else None
+            if geom.isMultipart():
+                pts = geom.asMultiPoint()
+                return pts[0] if pts else None
+            return geom.asPoint()
+        except Exception:
+            return None
+
     def _gambar_data_nyata(self, p: QPainter, canvas_rect: QRectF, dash_pen: QPen) -> bool:
         """Menggambar geometri nyata dari hasil pipeline jika tersedia."""
         hp = self.data_hasil
@@ -124,7 +169,6 @@ class PratinjauKanvasWidget(QWidget):
 
         layers_to_check = [
             hp.layer_jtr_snapped,
-            hp.layer_dangling,
             hp.layer_sltr_usulan,
             hp.layer_app_anomali,
             getattr(hp, "layer_tiang_hasil", None),
@@ -155,86 +199,74 @@ class PratinjauKanvasWidget(QWidget):
             sy = offset_y + (max_y - y) * scale
             return QPointF(sx, sy)
 
-        # 1. Gambar JTR Snapping
+        def _sampel_fitur(lyr, batas: int = 2500):
+            total_f = lyr.featureCount()
+            if total_f <= batas:
+                return lyr.getFeatures()
+            step = max(1, total_f // batas)
+            return (f for idx, f in enumerate(lyr.getFeatures()) if idx % step == 0)
+
+        # 1. Gambar JTR Final (warna tunggal biru sian terang mencolok)
         if hp.layer_jtr_snapped and hp.layer_jtr_snapped.featureCount() > 0:
-            jtr_pen = QPen(QColor(71, 85, 105), 1.8)
-            snap_pen = QPen(QColor(6, 214, 160), 2.2)
-            for f in hp.layer_jtr_snapped.getFeatures():
+            jtr_pen = QPen(QColor(0, 184, 255), 2.2)
+            p.setPen(jtr_pen)
+            for f in _sampel_fitur(hp.layer_jtr_snapped):
                 geom = f.geometry()
                 if not geom or geom.isEmpty():
                     continue
-                status = f["STATUS"] if f.fields().indexOf("STATUS") != -1 else "UTUH"
-                p.setPen(snap_pen if status == "SNAPPED" else jtr_pen)
                 pts = geom.asPolyline() if not geom.isMultipart() else (geom.asMultiPolyline()[0] if geom.asMultiPolyline() else [])
                 for i in range(len(pts) - 1):
                     p.drawLine(to_screen(pts[i].x(), pts[i].y()), to_screen(pts[i + 1].x(), pts[i + 1].y()))
 
-        # 2. Gambar Penyambungan Dangling
-        if hp.layer_dangling and hp.layer_dangling.featureCount() > 0:
-            dang_pen = QPen(QColor(0, 180, 216), 1.8)
-            dang_pen.setStyle(get_dash_line())
-            p.setPen(dang_pen)
-            for f in hp.layer_dangling.getFeatures():
-                geom = f.geometry()
-                if not geom or geom.isEmpty():
-                    continue
-                pts = geom.asPolyline()
-                for i in range(len(pts) - 1):
-                    p.drawLine(to_screen(pts[i].x(), pts[i].y()), to_screen(pts[i + 1].x(), pts[i + 1].y()))
-
-        # 3. Gambar SLTR (ASLI = Hijau limau solid, USULAN = Oranye putus-putus)
+        # 2. Gambar SLTR Final (warna tunggal hijau gelap solid)
         if hp.layer_sltr_usulan and hp.layer_sltr_usulan.featureCount() > 0:
-            sltr_asli_pen = QPen(QColor(101, 163, 13), 1.4)
-            for f in hp.layer_sltr_usulan.getFeatures():
+            sltr_pen = QPen(QColor(20, 83, 45), 1.8)
+            p.setPen(sltr_pen)
+            for f in _sampel_fitur(hp.layer_sltr_usulan):
                 geom = f.geometry()
                 if not geom or geom.isEmpty():
                     continue
-                status_sltr = f["STATUS"] if f.fields().indexOf("STATUS") != -1 else "USULAN"
-                p.setPen(sltr_asli_pen if status_sltr == "ASLI" else dash_pen)
                 pts = geom.asPolyline() if not geom.isMultipart() else (geom.asMultiPolyline()[0] if geom.asMultiPolyline() else [])
                 for i in range(len(pts) - 1):
                     p.drawLine(to_screen(pts[i].x(), pts[i].y()), to_screen(pts[i + 1].x(), pts[i + 1].y()))
 
-        # 3b. Gambar Titik Tiang TR (Ungu)
+        # 3b. Gambar Titik Tiang TR (Titik hitam sederhana dan ringan)
         lyr_tiang_p = getattr(hp, "layer_tiang_hasil", None)
         if lyr_tiang_p and lyr_tiang_p.featureCount() > 0:
-            p.setBrush(QBrush(QColor(147, 51, 234)))
-            p.setPen(QPen(QColor(255, 255, 255), 1.0))
-            for f in lyr_tiang_p.getFeatures():
-                geom = f.geometry()
-                if not geom or geom.isEmpty():
+            p.setBrush(QBrush(QColor(17, 24, 39)))
+            p.setPen(get_no_pen())
+            for f in _sampel_fitur(lyr_tiang_p):
+                pt = self._ambil_titik_preview(f.geometry())
+                if pt is None:
                     continue
-                pt = geom.asPoint()
-                p.drawEllipse(to_screen(pt.x(), pt.y()), 4.0, 4.0)
+                p.drawEllipse(to_screen(pt.x(), pt.y()), 2.4, 2.4)
 
         # 4. Gambar Titik APP (ADA = Hijau, TIDAK ADA = Merah)
         if hp.layer_app_anomali and hp.layer_app_anomali.featureCount() > 0:
-            for f in hp.layer_app_anomali.getFeatures():
-                geom = f.geometry()
-                if not geom or geom.isEmpty():
+            for f in _sampel_fitur(hp.layer_app_anomali):
+                pt = self._ambil_titik_preview(f.geometry())
+                if pt is None:
                     continue
-                pt = geom.asPoint()
                 status = f["STATUS"] if f.fields().indexOf("STATUS") != -1 else "ADA"
                 if status == "TIDAK ADA":
                     p.setBrush(QBrush(QColor(220, 38, 38)))
-                    p.setPen(QPen(QColor(255, 255, 255), 1.0))
+                    p.setPen(QPen(QColor(255, 255, 255), 0.9))
                     p.drawEllipse(to_screen(pt.x(), pt.y()), 4.5, 4.5)
                 else:
                     p.setBrush(QBrush(QColor(22, 163, 74)))
-                    p.setPen(QPen(QColor(255, 255, 255), 0.8))
-                    p.drawEllipse(to_screen(pt.x(), pt.y()), 3.2, 3.2)
+                    p.setPen(QPen(QColor(255, 255, 255), 0.6))
+                    p.drawEllipse(to_screen(pt.x(), pt.y()), 3.0, 3.0)
 
-        # 5. Gambar Titik Gardu
+        # 5. Gambar Titik Gardu (Segitiga Kerucut Biru)
         lyr_gardu_p = getattr(hp, "layer_gardu_hasil", None) or self.layer_gardu
         if lyr_gardu_p and lyr_gardu_p.featureCount() > 0:
-            p.setBrush(QBrush(QColor(14, 76, 146)))
-            p.setPen(QPen(QColor(255, 255, 255), 1.5))
-            for f in lyr_gardu_p.getFeatures():
-                geom = f.geometry()
-                if not geom or geom.isEmpty():
+            p.setBrush(QBrush(QColor(29, 78, 216)))
+            p.setPen(QPen(QColor(15, 23, 42), 1.0))
+            for f in _sampel_fitur(lyr_gardu_p):
+                pt = self._ambil_titik_preview(f.geometry())
+                if pt is None:
                     continue
-                pt = geom.asPoint()
-                p.drawEllipse(to_screen(pt.x(), pt.y()), 6.5, 6.5)
+                self._gambar_segitiga_gardu(p, to_screen(pt.x(), pt.y()), 6.5)
 
         return True
 
@@ -252,7 +284,7 @@ class PratinjauKanvasWidget(QWidget):
         p.setPen(QPen(QColor(203, 213, 225), 1.2))
         p.drawRoundedRect(canvas_rect, 4, 4)
 
-        dash_pen = QPen(QColor(217, 119, 6), 1.8)
+        dash_pen = QPen(QColor(154, 52, 18), 1.8)
         dash_pen.setStyle(get_dash_line())
 
         if not self._gambar_data_nyata(p, canvas_rect, dash_pen):
@@ -262,14 +294,13 @@ class PratinjauKanvasWidget(QWidget):
             ch = canvas_rect.height()
 
             # Skema jaringan geometris proporsional sesuai rancangan UI
-            # Gardu (Biru)
             g1 = (cx + cw * 0.08, cy + ch * 0.22)
             g2 = (cx + cw * 0.21, cy + ch * 0.50)
             g3 = (cx + cw * 0.42, cy + ch * 0.90)
             g4 = (cx + cw * 0.69, cy + ch * 0.24)
 
-            # Segmen JTR (Abu-abu gelap solid)
-            jtr_pen = QPen(QColor(71, 85, 105), 1.8)
+            # Segmen JTR (Biru Sian Elektrik terang mencolok)
+            jtr_pen = QPen(QColor(0, 184, 255), 2.1)
             p.setPen(jtr_pen)
 
             p.drawLine(QPointF(*g1), QPointF(cx + cw * 0.29, cy + ch * 0.23))
@@ -287,9 +318,13 @@ class PratinjauKanvasWidget(QWidget):
             p.drawLine(QPointF(cx + cw * 0.09, cy + ch * 0.63), QPointF(*g3))
             p.drawLine(QPointF(cx + cw * 0.09, cy + ch * 0.81), QPointF(*g3))
 
-            # SLTR Usulan (Garis oranye putus-putus)
-            p.setPen(dash_pen)
-
+            # SLTR Final (Garis hijau hutan gelap solid menyatu 1 layer)
+            sltr_final_pen = QPen(QColor(20, 83, 45), 1.75)
+            p.setPen(sltr_final_pen)
+            p.drawLine(QPointF(cx + cw * 0.29, cy + ch * 0.23), QPointF(cx + cw * 0.29, cy + ch * 0.21))
+            p.drawLine(QPointF(cx + cw * 0.33, cy + ch * 0.24), QPointF(cx + cw * 0.41, cy + ch * 0.16))
+            p.drawLine(QPointF(cx + cw * 0.47, cy + ch * 0.59), QPointF(cx + cw * 0.53, cy + ch * 0.48))
+            p.drawLine(QPointF(cx + cw * 0.63, cy + ch * 0.65), QPointF(cx + cw * 0.63, cy + ch * 0.74))
             p.drawLine(QPointF(cx + cw * 0.10, cy + ch * 0.63), QPointF(cx + cw * 0.24, cy + ch * 0.58))
             p.drawLine(QPointF(cx + cw * 0.25, cy + ch * 0.48), QPointF(cx + cw * 0.41, cy + ch * 0.42))
             p.drawLine(QPointF(cx + cw * 0.20, cy + ch * 0.59), QPointF(cx + cw * 0.52, cy + ch * 0.51))
@@ -297,66 +332,82 @@ class PratinjauKanvasWidget(QWidget):
             p.drawLine(QPointF(cx + cw * 0.71, cy + ch * 0.76), QPointF(cx + cw * 0.56, cy + ch * 0.35))
             p.drawLine(QPointF(cx + cw * 0.72, cy + ch * 0.82), QPointF(*g4))
 
-            # Titik APP Normal (Hijau)
+            # Titik Tiang TR (Titik hitam sederhana dan ringan)
+            p.setBrush(QBrush(QColor(17, 24, 39)))
+            p.setPen(get_no_pen())
+            for pt in [
+                (cx + cw * 0.29, cy + ch * 0.23),
+                (cx + cw * 0.33, cy + ch * 0.24),
+                (cx + cw * 0.25, cy + ch * 0.48),
+                (cx + cw * 0.47, cy + ch * 0.59),
+                (cx + cw * 0.63, cy + ch * 0.65),
+                (cx + cw * 0.66, cy + ch * 0.73),
+            ]:
+                p.drawEllipse(QPointF(*pt), 2.8, 2.8)
+
+            # Titik APP Tersambung SLTR Final (Semua Hijau)
             p.setBrush(QBrush(QColor(22, 163, 74)))
-            p.setPen(QPen(QColor(255, 255, 255), 1.0))
+            p.setPen(QPen(QColor(255, 255, 255), 0.8))
             for pt in [
                 (cx + cw * 0.10, cy + ch * 0.36),
                 (cx + cw * 0.29, cy + ch * 0.21),
-                (cx + cw * 0.33, cy + ch * 0.24),
-                (cx + cw * 0.25, cy + ch * 0.48),
+                (cx + cw * 0.41, cy + ch * 0.16),
+                (cx + cw * 0.53, cy + ch * 0.48),
                 (cx + cw * 0.21, cy + ch * 0.59),
                 (cx + cw * 0.33, cy + ch * 0.77),
                 (cx + cw * 0.09, cy + ch * 0.81),
-                (cx + cw * 0.47, cy + ch * 0.59),
                 (cx + cw * 0.63, cy + ch * 0.74),
                 (cx + cw * 0.66, cy + ch * 0.82),
+                (cx + cw * 0.10, cy + ch * 0.63),
+                (cx + cw * 0.72, cy + ch * 0.82),
             ]:
-                p.drawEllipse(QPointF(*pt), 4.2, 4.2)
+                p.drawEllipse(QPointF(*pt), 4.0, 4.0)
 
-            # Titik APP Anomali (Merah)
-            p.setBrush(QBrush(QColor(220, 38, 38)))
-            p.setPen(QPen(QColor(255, 255, 255), 1.2))
-            p.drawEllipse(QPointF(cx + cw * 0.10, cy + ch * 0.63), 5.5, 5.5)
-            p.drawEllipse(QPointF(cx + cw * 0.72, cy + ch * 0.82), 5.5, 5.5)
-
-            # Titik Gardu Distribusi (Biru Utama)
-            p.setBrush(QBrush(QColor(14, 76, 146)))
-            p.setPen(QPen(QColor(30, 64, 175), 1.5))
+            # Titik Gardu Distribusi (Segitiga Kerucut Biru)
+            p.setBrush(QBrush(QColor(29, 78, 216)))
+            p.setPen(QPen(QColor(15, 23, 42), 1.0))
             for pt in [g1, g2, g3, g4]:
-                p.drawEllipse(QPointF(*pt), 6.5, 6.5)
+                self._gambar_segitiga_gardu(p, QPointF(*pt), 6.5)
 
         # 2. Legenda di bagian bawah kanvas
         leg_y = h - 16
         font_leg = QFont("Segoe UI", 9)
         p.setFont(font_leg)
 
-        # Gardu
-        p.setBrush(QBrush(QColor(14, 76, 146)))
+        # Gardu (Segitiga Kerucut Biru)
+        p.setBrush(QBrush(QColor(29, 78, 216)))
         p.setPen(get_no_pen())
-        p.drawEllipse(QPointF(16, leg_y - 4), 4.5, 4.5)
+        self._gambar_segitiga_gardu(p, QPointF(16, leg_y - 4), 4.8)
         p.setPen(QPen(QColor(51, 65, 85)))
         p.drawText(26, leg_y, "Gardu")
 
-        # APP normal
+        # Tiang TR (Titik Hitam)
+        p.setBrush(QBrush(QColor(17, 24, 39)))
+        p.setPen(get_no_pen())
+        p.drawEllipse(QPointF(78, leg_y - 4), 3.0, 3.0)
+        p.setPen(QPen(QColor(51, 65, 85)))
+        p.drawText(86, leg_y, "Tiang")
+
+        # APP Tersambung (Hijau)
         p.setBrush(QBrush(QColor(22, 163, 74)))
         p.setPen(get_no_pen())
-        p.drawEllipse(QPointF(78, leg_y - 4), 4.0, 4.0)
+        p.drawEllipse(QPointF(132, leg_y - 4), 4.0, 4.0)
         p.setPen(QPen(QColor(51, 65, 85)))
-        p.drawText(88, leg_y, "APP normal")
+        p.drawText(142, leg_y, "APP (Tersambung SLTR)")
 
-        # APP anomali
-        p.setBrush(QBrush(QColor(220, 38, 38)))
-        p.setPen(get_no_pen())
-        p.drawEllipse(QPointF(168, leg_y - 4), 4.5, 4.5)
+        # JTR Final
+        jtr_leg_pen = QPen(QColor(0, 184, 255), 2.2)
+        p.setPen(jtr_leg_pen)
+        p.drawLine(QPointF(295, leg_y - 4), QPointF(313, leg_y - 4))
         p.setPen(QPen(QColor(51, 65, 85)))
-        p.drawText(178, leg_y, "APP anomali")
+        p.drawText(319, leg_y, "JTR Final")
 
-        # Usulan SLTR
-        p.setPen(dash_pen)
-        p.drawLine(QPointF(260, leg_y - 4), QPointF(280, leg_y - 4))
+        # SLTR Final
+        sltr_leg_pen = QPen(QColor(20, 83, 45), 2.0)
+        p.setPen(sltr_leg_pen)
+        p.drawLine(QPointF(388, leg_y - 4), QPointF(406, leg_y - 4))
         p.setPen(QPen(QColor(51, 65, 85)))
-        p.drawText(286, leg_y, "- - orange: usulan SLTR")
+        p.drawText(412, leg_y, "SLTR Final")
 
 
 class GeoConnectAIDialog(QDialog):
@@ -371,15 +422,15 @@ class GeoConnectAIDialog(QDialog):
         self.hasil_pipeline = None
 
         self.setWindowTitle("GeoConnect-AI — Otomatisasi Topologi Jaringan APP-SLTR-JTR-Gardu")
-        self.resize(1060, 760)
-        self.setMinimumSize(940, 660)
+        self.resize(1120, 860)
+        self.setMinimumSize(940, 720)
         self.setStyleSheet(
-            "QGroupBox { font-weight: bold; font-size: 11px; margin-top: 6px; padding-top: 8px; } "
+            "QGroupBox { font-weight: bold; font-size: 11px; margin-top: 5px; padding-top: 6px; } "
             "QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 4px; } "
             "QLabel { font-size: 11px; } "
-            "QComboBox, QDoubleSpinBox { min-height: 26px; padding: 2px 6px; font-size: 11px; } "
-            "QPushButton { min-height: 26px; padding: 4px 10px; font-size: 11px; } "
-            "QCheckBox { font-size: 11px; spacing: 6px; min-height: 20px; }"
+            "QComboBox, QDoubleSpinBox, QLineEdit { min-height: 22px; padding: 1px 6px; font-size: 11px; } "
+            "QPushButton { min-height: 24px; padding: 3px 10px; font-size: 11px; } "
+            "QCheckBox { font-size: 11px; spacing: 6px; min-height: 18px; }"
         )
 
         self._setup_ui()
@@ -417,50 +468,56 @@ class GeoConnectAIDialog(QDialog):
 
         left_widget = QWidget(scroll_left)
         left_layout = QVBoxLayout(left_widget)
-        left_layout.setContentsMargins(0, 0, 8, 0)
-        left_layout.setSpacing(8)
+        left_layout.setContentsMargins(0, 0, 6, 0)
+        left_layout.setSpacing(5)
 
         gb_layer = QGroupBox("1. Pilih Layer Sumber", left_widget)
+        self.gb_layer = gb_layer
         gb_layer_layout = QVBoxLayout(gb_layer)
-        gb_layer_layout.setContentsMargins(10, 12, 10, 10)
-        gb_layer_layout.setSpacing(5)
+        self.gb_layer_layout = gb_layer_layout
+        gb_layer_layout.setContentsMargins(8, 8, 8, 8)
+        gb_layer_layout.setSpacing(3)
+
+        lbl_kode = QLabel("Kode Gardu / Filter Cepat (Auto-Select Layer)", gb_layer)
+        self.txt_filter_kode = QLineEdit(gb_layer)
+        self.txt_filter_kode.setPlaceholderText("Contoh: SBJ0056 (otomatis pilih 5 layer)")
+        self.txt_filter_kode.setClearButtonEnabled(True)
+        self.txt_filter_kode.setMinimumHeight(24)
+        self.txt_filter_kode.setToolTip(
+            "Ketik kode gardu atau nama grup/layer (misal SBJ0056) untuk memilih otomatis Layer Gardu, APP, Tiang, JTR, dan SLTR."
+        )
+        self.txt_filter_kode.textChanged.connect(self._filter_layer_dengan_kode)
+        self.txt_filter_kode.returnPressed.connect(
+            lambda: self._filter_layer_dengan_kode(self.txt_filter_kode.text())
+        )
+        gb_layer_layout.addWidget(lbl_kode)
+        gb_layer_layout.addWidget(self.txt_filter_kode)
+
+        lbl_gardu = QLabel("Layer Gardu (GARDU_TRAFO)", gb_layer)
+        self.cbo_gardu = QgsMapLayerComboBox(gb_layer)
+        try:
+            self.cbo_gardu.setFilters(QgsMapLayerProxyModel.PointLayer | QgsMapLayerProxyModel.PolygonLayer)
+        except Exception:
+            self.cbo_gardu.setFilters(QgsMapLayerProxyModel.PointLayer)
+        self.cbo_gardu.setMinimumHeight(24)
+        if hasattr(self.cbo_gardu, "setAllowEmptyLayer"):
+            self.cbo_gardu.setAllowEmptyLayer(True)
+        gb_layer_layout.addWidget(lbl_gardu)
+        gb_layer_layout.addWidget(self.cbo_gardu)
 
         lbl_app = QLabel("Layer APP (kWh meter)", gb_layer)
         self.cbo_app = QgsMapLayerComboBox(gb_layer)
         self.cbo_app.setFilters(QgsMapLayerProxyModel.PointLayer)
-        self.cbo_app.setMinimumHeight(28)
+        self.cbo_app.setMinimumHeight(24)
+        if hasattr(self.cbo_app, "setAllowEmptyLayer"):
+            self.cbo_app.setAllowEmptyLayer(True)
         gb_layer_layout.addWidget(lbl_app)
         gb_layer_layout.addWidget(self.cbo_app)
-
-        lbl_jtr = QLabel("Layer JTR (Jaringan Tegangan Rendah)", gb_layer)
-        self.cbo_jtr = QgsMapLayerComboBox(gb_layer)
-        self.cbo_jtr.setFilters(QgsMapLayerProxyModel.LineLayer)
-        self.cbo_jtr.setMinimumHeight(28)
-        gb_layer_layout.addWidget(lbl_jtr)
-        gb_layer_layout.addWidget(self.cbo_jtr)
-
-        lbl_sltr = QLabel("Layer SLTR (Saluran Luar - Opsional)", gb_layer)
-        self.cbo_sltr = QgsMapLayerComboBox(gb_layer)
-        self.cbo_sltr.setFilters(QgsMapLayerProxyModel.LineLayer)
-        self.cbo_sltr.setMinimumHeight(28)
-        if hasattr(self.cbo_sltr, "setAllowEmptyLayer"):
-            self.cbo_sltr.setAllowEmptyLayer(True)
-        if hasattr(self.cbo_sltr, "setShowDefaultOption"):
-            self.cbo_sltr.setShowDefaultOption(True)
-        gb_layer_layout.addWidget(lbl_sltr)
-        gb_layer_layout.addWidget(self.cbo_sltr)
-
-        lbl_gardu = QLabel("Layer Gardu (GARDU_TRAFO)", gb_layer)
-        self.cbo_gardu = QgsMapLayerComboBox(gb_layer)
-        self.cbo_gardu.setFilters(QgsMapLayerProxyModel.PointLayer)
-        self.cbo_gardu.setMinimumHeight(28)
-        gb_layer_layout.addWidget(lbl_gardu)
-        gb_layer_layout.addWidget(self.cbo_gardu)
 
         lbl_tiang = QLabel("Layer Tiang TR (Opsional)", gb_layer)
         self.cbo_tiang = QgsMapLayerComboBox(gb_layer)
         self.cbo_tiang.setFilters(QgsMapLayerProxyModel.PointLayer)
-        self.cbo_tiang.setMinimumHeight(28)
+        self.cbo_tiang.setMinimumHeight(24)
         if hasattr(self.cbo_tiang, "setAllowEmptyLayer"):
             self.cbo_tiang.setAllowEmptyLayer(True)
         if hasattr(self.cbo_tiang, "setShowDefaultOption"):
@@ -468,9 +525,29 @@ class GeoConnectAIDialog(QDialog):
         gb_layer_layout.addWidget(lbl_tiang)
         gb_layer_layout.addWidget(self.cbo_tiang)
 
+        lbl_jtr = QLabel("Layer JTR (Jaringan Tegangan Rendah)", gb_layer)
+        self.cbo_jtr = QgsMapLayerComboBox(gb_layer)
+        self.cbo_jtr.setFilters(QgsMapLayerProxyModel.LineLayer)
+        self.cbo_jtr.setMinimumHeight(24)
+        if hasattr(self.cbo_jtr, "setAllowEmptyLayer"):
+            self.cbo_jtr.setAllowEmptyLayer(True)
+        gb_layer_layout.addWidget(lbl_jtr)
+        gb_layer_layout.addWidget(self.cbo_jtr)
+
+        lbl_sltr = QLabel("Layer SLTR (Saluran Luar - Opsional)", gb_layer)
+        self.cbo_sltr = QgsMapLayerComboBox(gb_layer)
+        self.cbo_sltr.setFilters(QgsMapLayerProxyModel.LineLayer)
+        self.cbo_sltr.setMinimumHeight(24)
+        if hasattr(self.cbo_sltr, "setAllowEmptyLayer"):
+            self.cbo_sltr.setAllowEmptyLayer(True)
+        if hasattr(self.cbo_sltr, "setShowDefaultOption"):
+            self.cbo_sltr.setShowDefaultOption(True)
+        gb_layer_layout.addWidget(lbl_sltr)
+        gb_layer_layout.addWidget(self.cbo_sltr)
+
         lbl_sumber = QLabel("Sumber Data", gb_layer)
         self.cbo_sumber_data = QComboBox(gb_layer)
-        self.cbo_sumber_data.setMinimumHeight(28)
+        self.cbo_sumber_data.setMinimumHeight(24)
         self.cbo_sumber_data.addItems([
             "Layer Aktif Project QGIS",
             "GeoPackage (*.gpkg)",
@@ -479,13 +556,13 @@ class GeoConnectAIDialog(QDialog):
             "Excel (.xlsx) / CSV (.csv)",
         ])
         sumber_btn_row = QHBoxLayout()
-        self.btn_muat_folder = QPushButton("Muat Folder (.gpkg/.shp)...", gb_layer)
-        self.btn_muat_folder.setMinimumHeight(28)
-        self.btn_muat_folder.setToolTip("Pilih folder dataset (mis. SBJ0045) untuk memuat otomatis layer APP, JTR, SLTR, Gardu, dan Tiang")
+        self.btn_muat_folder = QPushButton("Muat Folder / GDB...", gb_layer)
+        self.btn_muat_folder.setMinimumHeight(25)
+        self.btn_muat_folder.setToolTip("Pilih folder dataset (.gdb/.gpkg/.shp/.geojson, mis. MyProject1.gdb atau SBJ0045) untuk memuat otomatis layer dengan simbol PLN")
         self.btn_muat_folder.clicked.connect(self._muat_dataset_folder)
 
         self.btn_muat_tabel = QPushButton("Muat dari Excel/CSV...", gb_layer)
-        self.btn_muat_tabel.setMinimumHeight(28)
+        self.btn_muat_tabel.setMinimumHeight(25)
         self.btn_muat_tabel.setToolTip("Impor tabel koordinat Excel/CSV menjadi layer titik di QGIS")
         self.btn_muat_tabel.clicked.connect(self._muat_dari_excel_csv)
 
@@ -499,39 +576,31 @@ class GeoConnectAIDialog(QDialog):
 
         gb_toleransi = QGroupBox("2. Pengaturan Toleransi", left_widget)
         tol_layout = QVBoxLayout(gb_toleransi)
-        tol_layout.setContentsMargins(10, 12, 10, 10)
-        tol_layout.setSpacing(5)
+        tol_layout.setContentsMargins(8, 8, 8, 8)
+        tol_layout.setSpacing(3)
 
         lbl_tol_jtr = QLabel("Toleransi JTR → Gardu", gb_toleransi)
         spin_row_1 = QHBoxLayout()
         self.spin_jtr_gardu = QDoubleSpinBox(gb_toleransi)
-        self.spin_jtr_gardu.setMinimumHeight(28)
+        self.spin_jtr_gardu.setMinimumHeight(24)
         self.spin_jtr_gardu.setRange(0.0, 500.0)
-        self.spin_jtr_gardu.setValue(10.0)
+        self.spin_jtr_gardu.setValue(50.0)
         self.spin_jtr_gardu.setSingleStep(0.5)
+        self.spin_jtr_gardu.setToolTip(
+            "Jarak toleransi auto-snapping JTR ke Gardu (default 50 m). "
+            "Gardu atau komponen JTR yang belum tersambung tetap dicoba dihubungkan otomatis hingga 150 m "
+            "(atau 250 m bila kode Gardu cocok)."
+        )
         lbl_m1 = QLabel("meter", gb_toleransi)
         spin_row_1.addWidget(self.spin_jtr_gardu, 1)
         spin_row_1.addWidget(lbl_m1)
         tol_layout.addWidget(lbl_tol_jtr)
         tol_layout.addLayout(spin_row_1)
 
-        lbl_tol_dang = QLabel("Toleransi Dangling Line", gb_toleransi)
-        spin_row_2 = QHBoxLayout()
-        self.spin_dangling = QDoubleSpinBox(gb_toleransi)
-        self.spin_dangling.setMinimumHeight(28)
-        self.spin_dangling.setRange(0.0, 500.0)
-        self.spin_dangling.setValue(8.0)
-        self.spin_dangling.setSingleStep(0.5)
-        lbl_m2 = QLabel("meter", gb_toleransi)
-        spin_row_2.addWidget(self.spin_dangling, 1)
-        spin_row_2.addWidget(lbl_m2)
-        tol_layout.addWidget(lbl_tol_dang)
-        tol_layout.addLayout(spin_row_2)
-
         lbl_tol_app = QLabel("Toleransi APP → Jaringan (Cover)", gb_toleransi)
         spin_row_3 = QHBoxLayout()
         self.spin_app_cover = QDoubleSpinBox(gb_toleransi)
-        self.spin_app_cover.setMinimumHeight(28)
+        self.spin_app_cover.setMinimumHeight(24)
         self.spin_app_cover.setRange(0.0, 100.0)
         self.spin_app_cover.setValue(0.5)
         self.spin_app_cover.setSingleStep(0.1)
@@ -544,7 +613,7 @@ class GeoConnectAIDialog(QDialog):
         lbl_tol_usul = QLabel("Jarak Maksimal Usulan SLTR", gb_toleransi)
         spin_row_4 = QHBoxLayout()
         self.spin_usulan_maks = QDoubleSpinBox(gb_toleransi)
-        self.spin_usulan_maks.setMinimumHeight(28)
+        self.spin_usulan_maks.setMinimumHeight(24)
         self.spin_usulan_maks.setRange(0.0, 1000.0)
         self.spin_usulan_maks.setValue(50.0)
         self.spin_usulan_maks.setSingleStep(5.0)
@@ -556,7 +625,7 @@ class GeoConnectAIDialog(QDialog):
 
         lbl_crs_kerja = QLabel("CRS Kerja (Meter)", gb_toleransi)
         self.cbo_crs_kerja = QComboBox(gb_toleransi)
-        self.cbo_crs_kerja.setMinimumHeight(28)
+        self.cbo_crs_kerja.setMinimumHeight(24)
         self.cbo_crs_kerja.addItems([
             "Otomatis (UTM / CRS Proyeksi Layer)",
             "EPSG:32750 — WGS 84 / UTM zone 50S (Kaltim)",
@@ -570,24 +639,21 @@ class GeoConnectAIDialog(QDialog):
 
         gb_proses = QGroupBox("3. Proses yang Dijalankan", left_widget)
         vbox_proses = QVBoxLayout(gb_proses)
-        vbox_proses.setContentsMargins(10, 12, 10, 10)
-        vbox_proses.setSpacing(5)
+        vbox_proses.setContentsMargins(8, 8, 8, 8)
+        vbox_proses.setSpacing(3)
 
         self.chk_snapping = QCheckBox("Auto-Snapping JTR ke Gardu", gb_proses)
         self.chk_snapping.setChecked(True)
-        self.chk_dangling = QCheckBox("Deteksi & Sambung Dangling Line", gb_proses)
-        self.chk_dangling.setChecked(True)
         self.chk_anomali = QCheckBox("Deteksi Anomali APP", gb_proses)
         self.chk_anomali.setChecked(True)
-        self.chk_styling = QCheckBox("Styling Visual APP Anomali", gb_proses)
+        self.chk_styling = QCheckBox("Styling Visual Tematik PLN", gb_proses)
         self.chk_styling.setChecked(True)
         self.chk_group = QCheckBox("Kelompokkan ke Layer Group", gb_proses)
         self.chk_group.setChecked(True)
-        self.chk_sltr_berantai = QCheckBox("SLTR Berantai (1 Input, Maks 1 Output)", gb_proses)
-        self.chk_sltr_berantai.setChecked(False)
+        self.chk_sltr_berantai = QCheckBox("SLTR Berantai Bercabang AI (Pola Master PLN)", gb_proses)
+        self.chk_sltr_berantai.setChecked(True)
 
         vbox_proses.addWidget(self.chk_snapping)
-        vbox_proses.addWidget(self.chk_dangling)
         vbox_proses.addWidget(self.chk_anomali)
         vbox_proses.addWidget(self.chk_styling)
         vbox_proses.addWidget(self.chk_group)
@@ -698,7 +764,11 @@ class GeoConnectAIDialog(QDialog):
         if self.is_running:
             return
         try:
-            self._auto_deteksi_layer_pln()
+            kode = self.txt_filter_kode.text().strip() if hasattr(self, "txt_filter_kode") else ""
+            if kode:
+                self._filter_layer_dengan_kode(kode)
+            else:
+                self._auto_deteksi_layer_pln()
             self._validasi_input()
         except RuntimeError:
             # Dialog sudah dihapus oleh Qt
@@ -706,8 +776,9 @@ class GeoConnectAIDialog(QDialog):
 
     # Nama layer keluaran plugin sendiri — tidak boleh dipilih sebagai layer sumber
     NAMA_LAYER_HASIL = {
-        "app anomali", "sltr usulan", "penyambungan dangling",
-        "jtr snapping", "gardu distribusi", "tiang tr",
+        "app anomali", "sltr usulan", "sltr berantai usulan", "sltr terbaru", "sltr final",
+        "penyambungan dangling", "jtr snapping", "jtr terbaru", "jtr final", "jtr & sltr terpadu",
+        "gardu distribusi", "tiang tr",
     }
 
     @staticmethod
@@ -722,27 +793,37 @@ class GeoConnectAIDialog(QDialog):
         except (TypeError, ValueError):
             return -1
 
-    def _auto_deteksi_layer_pln(self, paksa: bool = False):
-        """Mendeteksi dan memilih layer secara otomatis berdasarkan pola nama layer PLN.
-
-        QgsMapLayerComboBox selalu memilih layer pertama secara default (mis. APP1 ikut
-        terpilih di dropdown Gardu/Tiang). Karena itu setiap dropdown dicek: jika layer
-        yang sedang terpilih tidak cocok dengan perannya, diganti dengan layer yang cocok.
-        Dropdown opsional (SLTR, Tiang) dikosongkan bila tidak ada layer yang cocok.
-        """
+    @staticmethod
+    def _nama_grup_layer(lyr) -> str:
+        """Mengembalikan rantai nama grup parent pada Layer Tree QGIS untuk layer ini."""
         try:
-            layers = [
-                l for l in QgsProject.instance().mapLayers().values()
-                if self._tipe_geom(l) in (0, 1)
-                and l.name().strip().lower() not in self.NAMA_LAYER_HASIL
-            ]
+            root = QgsProject.instance().layerTreeRoot()
+            if root is None:
+                return ""
+            node = root.findLayer(lyr.id())
+            names = []
+            parent = node.parent() if node is not None else None
+            while parent is not None and parent != root:
+                nama = parent.name() if hasattr(parent, "name") else ""
+                if nama:
+                    names.append(nama)
+                parent = parent.parent()
+            return " / ".join(reversed(names))
         except Exception:
-            return
+            return ""
 
+    def _pilih_layer_dari_kandidat(
+        self,
+        layers: list,
+        paksa: bool = False,
+        kode_prioritas: str = "",
+        kosongkan_jika_tidak_ketemu: bool = False,
+    ) -> dict:
+        """Memilih 5 dropdown layer sumber sesuai urutan Gardu, APP, Tiang, JTR, SLTR lintas skema wilayah."""
         p_app = ["app", "kwh", "pelanggan", "meter"]
         p_gardu = ["gardu", "trafo", "transformer"]
-        p_jtr = ["jtr", "tegangan_rendah", "low_voltage"]
-        p_sltr = ["sltr", "sambungan_luar", "sambungan_rumah"]
+        p_jtr = ["jtr", "sutr", "lvcable", "lv_cable", "sktr", "tegangan_rendah", "low_voltage"]
+        p_sltr = ["sltr", "stltr", "stl-tr", "stl_tr", "sambungan_luar", "sambungan_rumah"]
         p_tiang = ["tiang", "pole", "tumpu"]
 
         def ada(nama, pola):
@@ -758,20 +839,42 @@ class GeoConnectAIDialog(QDialog):
             return ada(n, p_tiang)
 
         def cek_jtr(n):
-            return ada(n, p_jtr) and not ada(n, p_sltr)
+            return ada(n, p_jtr) and not cek_sltr(n) and "jtm" not in n and "mvcable" not in n
 
         def cek_sltr(n):
-            return ada(n, p_sltr)
+            return (
+                ada(n, p_sltr) or n.startswith("sr_") or "_sr" in n or n == "sr"
+            ) and "stltm" not in n
 
         peran = [
-            (self.cbo_app, 0, cek_app, False),
-            (self.cbo_gardu, 0, cek_gardu, False),
-            (self.cbo_jtr, 1, cek_jtr, False),
-            (getattr(self, "cbo_sltr", None), 1, cek_sltr, True),
-            (getattr(self, "cbo_tiang", None), 0, cek_tiang, True),
+            ("gardu", self.cbo_gardu, (0, 2), cek_gardu, False),
+            ("app", self.cbo_app, (0,), cek_app, False),
+            ("tiang", getattr(self, "cbo_tiang", None), (0,), cek_tiang, True),
+            ("jtr", self.cbo_jtr, (1,), cek_jtr, False),
+            ("sltr", getattr(self, "cbo_sltr", None), (1,), cek_sltr, True),
         ]
 
-        for cbo, tipe, cek, opsional in peran:
+        kode_low = kode_prioritas.strip().lower()
+
+        def _kunci_urut(lyr):
+            nl = lyr.name().lower()
+            geom_prio = 0 if self._tipe_geom(lyr) in (0, 1) else 1
+            if not kode_low:
+                return (0, geom_prio, nl)
+            gl = self._nama_grup_layer(lyr).lower()
+            sl = (lyr.source() or "").lower() if hasattr(lyr, "source") else ""
+            if kode_low in nl:
+                rank = 0
+            elif kode_low in gl:
+                rank = 1
+            elif kode_low in sl:
+                rank = 2
+            else:
+                rank = 3
+            return (rank, geom_prio, nl)
+
+        terpilih = {}
+        for nama_peran, cbo, tipe_set, cek, opsional in peran:
             if cbo is None:
                 continue
             sekarang = cbo.currentLayer()
@@ -781,101 +884,383 @@ class GeoConnectAIDialog(QDialog):
                 and sekarang.name().strip().lower() not in self.NAMA_LAYER_HASIL
                 and cek(sekarang.name().lower())
             ):
-                continue  # Pilihan saat ini sudah sesuai peran
+                terpilih[nama_peran] = sekarang
+                continue
 
             kandidat = sorted(
-                [l for l in layers if self._tipe_geom(l) == tipe and cek(l.name().lower())],
-                key=lambda l: l.name().lower(),
+                [l for l in layers if self._tipe_geom(l) in tipe_set and cek(l.name().lower())],
+                key=_kunci_urut,
             )
             if kandidat:
                 cbo.setLayer(kandidat[0])
-            elif opsional:
+                terpilih[nama_peran] = kandidat[0]
+            elif opsional or kosongkan_jika_tidak_ketemu:
                 cbo.setLayer(None)
+        return terpilih
+
+    def _auto_deteksi_layer_pln(self, paksa: bool = False):
+        """Mendeteksi dan memilih layer secara otomatis berdasarkan pola nama layer PLN."""
+        try:
+            layers = [
+                l for l in QgsProject.instance().mapLayers().values()
+                if self._tipe_geom(l) in (0, 1, 2)
+                and l.name().strip().lower() not in self.NAMA_LAYER_HASIL
+            ]
+        except Exception:
+            return
+        self._pilih_layer_dari_kandidat(layers, paksa=paksa)
+
+    def _filter_layer_dengan_kode(self, teks: str = ""):
+        """Memilih otomatis 5 layer sumber (Gardu, APP, Tiang, JTR, SLTR) sesuai kode filter."""
+        if self.is_running:
+            return
+        kode = (teks or "").strip()
+        if not kode:
+            self._auto_deteksi_layer_pln(paksa=True)
+            self._validasi_input()
+            return
+
+        try:
+            semua_layer = [
+                l for l in QgsProject.instance().mapLayers().values()
+                if self._tipe_geom(l) in (0, 1, 2)
+                and l.name().strip().lower() not in self.NAMA_LAYER_HASIL
+            ]
+        except Exception:
+            return
+
+        kode_low = kode.lower()
+        cocok = []
+        for l in semua_layer:
+            nama_l = l.name().lower()
+            grup_l = self._nama_grup_layer(l).lower()
+            sumber_l = (l.source() or "").lower() if hasattr(l, "source") else ""
+            if kode_low in nama_l or kode_low in grup_l or kode_low in sumber_l:
+                cocok.append(l)
+
+        if not cocok:
+            self._validasi_input()
+            self.lbl_status.setText(f"Status: Tidak ditemukan layer dengan kode '{kode}'.")
+            self.lbl_status.setStyleSheet("font-weight: 500; color: #B45309; font-size: 11px;")
+            return
+
+        terpilih = self._pilih_layer_dari_kandidat(
+            cocok,
+            paksa=True,
+            kode_prioritas=kode,
+            kosongkan_jika_tidak_ketemu=True,
+        )
+        # Jika sub-folder/kode belum memiliki layer SLTR khusus, fallback ke layer SLTR di MASTER
+        if "sltr" not in terpilih and getattr(self, "cbo_sltr", None) is not None:
+            kandidat_master_sltr = []
+            for l in semua_layer:
+                if self._tipe_geom(l) != 1:
+                    continue
+                nl = l.name().lower()
+                gl = self._nama_grup_layer(l).lower()
+                is_sltr_master = (
+                    any(p in nl for p in ("sltr", "stltr", "stl-tr", "stl_tr", "sambungan_luar", "sambungan_rumah"))
+                    or nl.startswith("sr_")
+                    or "_sr" in nl
+                    or nl == "sr"
+                ) and "stltm" not in nl
+                if is_sltr_master and (
+                    "master" in gl or nl in ("sltr_p", "sltr", "sltr_exportfeatures")
+                ):
+                    kandidat_master_sltr.append((0 if "master" in gl else 1, nl, l))
+            if kandidat_master_sltr:
+                kandidat_master_sltr.sort(key=lambda x: (x[0], x[1]))
+                master_sltr = kandidat_master_sltr[0][2]
+                self.cbo_sltr.setLayer(master_sltr)
+                terpilih["sltr"] = master_sltr
+
+        if "jtr" not in terpilih and getattr(self, "cbo_jtr", None) is not None:
+            kandidat_master_jtr = []
+            for l in semua_layer:
+                if self._tipe_geom(l) != 1:
+                    continue
+                nl = l.name().lower()
+                gl = self._nama_grup_layer(l).lower()
+                is_jtr_master = any(p in nl for p in ("jtr", "sutr", "jaringan_tr", "kabel_tr"))
+                if is_jtr_master and ("master" in gl or nl in ("jtr", "sutr", "jtr_exportfeatures")):
+                    kandidat_master_jtr.append((0 if "master" in gl else 1, nl, l))
+            if kandidat_master_jtr:
+                kandidat_master_jtr.sort(key=lambda x: (x[0], x[1]))
+                master_jtr = kandidat_master_jtr[0][2]
+                self.cbo_jtr.setLayer(master_jtr)
+                terpilih["jtr"] = master_jtr
+
+        if "tiang" not in terpilih and getattr(self, "cbo_tiang", None) is not None:
+            kandidat_master_tiang = []
+            for l in semua_layer:
+                if self._tipe_geom(l) != 0:
+                    continue
+                nl = l.name().lower()
+                gl = self._nama_grup_layer(l).lower()
+                is_tiang_master = any(p in nl for p in ("tiang", "pole"))
+                if is_tiang_master and ("master" in gl or nl in ("tiang", "tiang_tr", "tiang_exportfeatures")):
+                    kandidat_master_tiang.append((0 if "master" in gl else 1, nl, l))
+            if kandidat_master_tiang:
+                kandidat_master_tiang.sort(key=lambda x: (x[0], x[1]))
+                master_tiang = kandidat_master_tiang[0][2]
+                self.cbo_tiang.setLayer(master_tiang)
+                terpilih["tiang"] = master_tiang
+
+        self._validasi_input()
+        if hasattr(self, "lbl_project"):
+            self.lbl_project.setText(kode.upper())
+        if len(terpilih) >= 3 and self.btn_jalankan.isEnabled():
+            self.lbl_status.setText(
+                f"Status: Kode '{kode.upper()}' auto-select aktif ({len(terpilih)} layer dipilih)."
+            )
+            self.lbl_status.setStyleSheet("font-weight: 500; color: #059669; font-size: 11px;")
+
+    @staticmethod
+    def _klon_memori_jika_spx_rusak(lyr_ogr: QgsVectorLayer) -> QgsVectorLayer:
+        """Mengonversi layer FileGDB ke memory layer berindeks sehat bila .spx bermasalah."""
+        if lyr_ogr is None or not lyr_ogr.isValid():
+            return lyr_ogr
+        cnt = lyr_ogr.featureCount()
+        if cnt <= 0:
+            return lyr_ogr
+        first_f = next(lyr_ogr.getFeatures(), None)
+        if first_f is None or first_f.geometry() is None or first_f.geometry().isEmpty():
+            return lyr_ogr
+        test_rect = QgsRectangle(first_f.geometry().boundingBox())
+        test_rect.grow(5.0)
+        if next(lyr_ogr.getFeatures(QgsFeatureRequest().setFilterRect(test_rect)), None) is not None:
+            return lyr_ogr
+
+        wkb_str = QgsWkbTypes.displayString(lyr_ogr.wkbType())
+        crs_auth = pastikan_crs_layer(lyr_ogr).authid() or "EPSG:3857"
+        mem = QgsVectorLayer(f"{wkb_str}?crs={crs_auth}", lyr_ogr.name(), "memory")
+        pr = mem.dataProvider()
+        new_fields = []
+        idx_map = []
+        for si, sf in enumerate(lyr_ogr.fields()):
+            s_low = sf.name().lower()
+            t_low = (sf.typeName() or "").lower()
+            if s_low == "fid" or any(b in t_low for b in ("binary", "blob", "bytearray")):
+                continue
+            nf = QgsField(sf)
+            if not (nf.isNumeric() if hasattr(nf, "isNumeric") else False) and "date" not in t_low and "time" not in t_low:
+                nf.setLength(0)
+            new_fields.append(nf)
+            idx_map.append(si)
+        pr.addAttributes(new_fields)
+        mem.updateFields()
+
+        batch = []
+        for f in lyr_ogr.getFeatures():
+            nf = QgsFeature(mem.fields())
+            if f.geometry() is not None and not f.geometry().isNull():
+                nf.setGeometry(QgsGeometry(f.geometry()))
+            nf.setAttributes([f.attribute(si) for si in idx_map])
+            batch.append(nf)
+        tambah_fitur_memori_aman(mem, batch)
+        return mem
 
     def _muat_dataset_folder(self):
-        """Memuat berkas spasial (.gpkg / .shp) dari sebuah folder dataset (seperti SBJ0045) ke dalam QGIS."""
+        """Memuat berkas spasial (.gdb / .gpkg / .shp / .geojson) beserta simbol PLN ke QGIS."""
         default_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "SBJ0045"))
         if not os.path.exists(default_dir):
             default_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
         folder_path = QFileDialog.getExistingDirectory(
             self,
-            "Pilih Folder Dataset Jaringan PLN (misal: SBJ0045)",
+            "Pilih Folder Dataset Jaringan PLN / File Geodatabase (.gdb)",
             default_dir,
         )
         if not folder_path:
             return
 
+        # Deteksi jika pengguna memilih folder .gdb langsung atau folder pembungkus MyProject1.gdb/MyProject1.gdb
+        gdb_dir = None
+        if folder_path.lower().endswith(".gdb"):
+            nested = os.path.join(folder_path, os.path.basename(folder_path))
+            gdb_dir = nested if os.path.isdir(nested) and not any(f.endswith(".gdbtable") for f in os.listdir(folder_path)) else folder_path
+        else:
+            for item in sorted(os.listdir(folder_path)):
+                cand = os.path.join(folder_path, item)
+                if os.path.isdir(cand) and item.lower().endswith(".gdb"):
+                    nested = os.path.join(cand, item)
+                    gdb_dir = nested if os.path.isdir(nested) and not any(f.endswith(".gdbtable") for f in os.listdir(cand)) else cand
+                    break
+
+        prj = QgsProject.instance()
+        root = prj.layerTreeRoot()
         dimuat = 0
-        for fname in sorted(os.listdir(folder_path)):
-            if not fname.lower().endswith((".gpkg", ".shp", ".geojson")):
-                continue
-            fpath = os.path.join(folder_path, fname)
-            layer_name = os.path.splitext(fname)[0]
-            lyr = QgsVectorLayer(fpath, layer_name, "ogr")
-            if lyr.isValid():
-                QgsProject.instance().addMapLayer(lyr)
-                dimuat += 1
+
+        def _deteksi_peran_layer(lyr_obj):
+            hdrs = [fld.name() for fld in lyr_obj.fields()] if hasattr(lyr_obj, "fields") else []
+            return deteksi_peran_dari_teks(lyr_obj.name()) or deteksi_peran_dari_kolom_master(hdrs)
+
+        if gdb_dir is not None:
+            try:
+                from osgeo import ogr
+                ds = ogr.Open(gdb_dir)
+            except Exception:
+                ds = None
+            if ds is not None:
+                nama_gdb = os.path.splitext(os.path.basename(gdb_dir))[0]
+                grup_master = f"{nama_gdb}_Master"
+                grp_obj = root.findGroup(grup_master) if root is not None else None
+                while grp_obj is not None:
+                    for node in grp_obj.findLayers():
+                        if node.layer() is not None:
+                            prj.removeMapLayer(node.layer().id())
+                    (grp_obj.parent() or root).removeChildNode(grp_obj)
+                    grp_obj = root.findGroup(grup_master)
+                grp_obj = root.insertGroup(0, grup_master) if root is not None else None
+
+                sublayers = []
+                for li in range(ds.GetLayerCount()):
+                    l_ogr = ds.GetLayer(li)
+                    if l_ogr is not None and l_ogr.GetFeatureCount() > 0:
+                        sublayers.append(l_ogr.GetName())
+                ds = None
+
+                # Urutkan agar titik di atas garis
+                def _prio_sub(nm):
+                    p = deteksi_peran_dari_teks(nm)
+                    return {"APP": 0, "TIANG": 1, "GARDU": 2, "SLTR": 3, "JTR": 4}.get(p or "", 5)
+
+                for sub_name in sorted(sublayers, key=_prio_sub):
+                    lyr = QgsVectorLayer(f"{gdb_dir}|layername={sub_name}", sub_name, "ogr")
+                    if not lyr.isValid() or lyr.geometryType() not in (0, 1, 2):
+                        continue
+                    lyr = self._klon_memori_jika_spx_rusak(lyr)
+                    peran_sub = _deteksi_peran_layer(lyr)
+                    if peran_sub:
+                        terapkan_simbol_aset_pln(lyr, peran_sub)
+                    if grp_obj is not None:
+                        prj.addMapLayer(lyr, False)
+                        grp_obj.addLayer(lyr)
+                    else:
+                        prj.addMapLayer(lyr)
+                    dimuat += 1
+
+        if dimuat == 0:
+            for fname in sorted(os.listdir(folder_path)):
+                if not fname.lower().endswith((".gpkg", ".shp", ".geojson")):
+                    continue
+                fpath = os.path.join(folder_path, fname)
+                layer_name = os.path.splitext(fname)[0]
+                lyr = QgsVectorLayer(fpath, layer_name, "ogr")
+                if lyr.isValid():
+                    peran_f = _deteksi_peran_layer(lyr)
+                    if peran_f:
+                        terapkan_simbol_aset_pln(lyr, peran_f)
+                    prj.addMapLayer(lyr)
+                    dimuat += 1
 
         if dimuat > 0:
             self._catat_log(f"Berhasil memuat {dimuat} layer dari folder: {os.path.basename(folder_path)}", "SUCCESS")
             self.lbl_project.setText(os.path.basename(folder_path))
-            # Paksa auto-deteksi ulang untuk seluruh dropdown sesuai dataset yang baru dimuat
             self._auto_deteksi_layer_pln(paksa=True)
             self._validasi_input()
         else:
             QMessageBox.warning(
                 self,
                 "Tidak Ada Layer",
-                f"Tidak ditemukan berkas layer valid (.gpkg/.shp/.geojson) di dalam folder:\n{folder_path}",
+                f"Tidak ditemukan berkas/layer valid (.gdb/.gpkg/.shp/.geojson) di dalam folder:\n{folder_path}",
             )
 
     def _muat_dari_excel_csv(self):
-        """Membuka dialog impor file Excel (.xlsx) atau CSV (.csv) menjadi layer titik di QGIS."""
+        """Membuka dialog impor Excel (.xlsx/.csv) & SINCAL ke layer titik/garis bersimbol PLN."""
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            "Pilih Berkas Tabel Koordinat (Excel / CSV)",
+            "Pilih Berkas Koordinat Lapangan / Ekspor SINCAL (Excel / CSV)",
             os.path.expanduser("~"),
-            "Tabel Koordinat (*.xlsx *.csv *.xls);;Semua Berkas (*.*)",
+            "Tabel Koordinat (*.xlsx *.xlsm *.csv *.xls);;Semua Berkas (*.*)",
         )
         if not file_path:
             return
 
-        tbl_layer = QgsVectorLayer(file_path, os.path.splitext(os.path.basename(file_path))[0], "ogr")
-        if not tbl_layer.isValid():
-            QMessageBox.critical(self, "Gagal Membuka Berkas", f"Berkas tidak dapat dibuka oleh OGR:\n{file_path}")
+        sheets = baca_sheets_excel_csv(file_path)
+        if not sheets:
+            QMessageBox.critical(
+                self,
+                "Gagal Membuka Berkas",
+                f"Berkas tidak memiliki tabel atau tidak dapat dibaca:\n{file_path}",
+            )
             return
 
-        field_names = [f.name() for f in tbl_layer.fields()]
-        if not field_names:
-            QMessageBox.warning(self, "Tabel Kosong", "Tidak ditemukan kolom atribut pada berkas tersebut.")
-            return
+        format_sincal = is_format_sincal(sheets)
+        sheet_names = list(sheets.keys())
 
         dlg_imp = QDialog(self)
-        dlg_imp.setWindowTitle("Impor Titik dari Excel / CSV")
+        dlg_imp.setWindowTitle("Impor Koordinat Excel/CSV ke Layer Simbol PLN")
+        dlg_imp.resize(440, 260)
         form = QFormLayout(dlg_imp)
 
+        info_teks = (
+            "Terdeteksi format ekspor SINCAL multi-sheet (Node + Line). "
+            "Mode Otomatis akan membuat 5 layer bersimbol (Gardu, APP, Tiang, JTR, SLTR)."
+            if format_sincal
+            else "Pilih mode Otomatis untuk memisahkan Gardu/Tiang/APP/JTR/SLTR beserta simbol PLN."
+        )
+        lbl_info = QLabel(info_teks, dlg_imp)
+        lbl_info.setWordWrap(True)
+        lbl_info.setStyleSheet("color: #0F766E; font-weight: 500;")
+        form.addRow(lbl_info)
+
+        cbo_sheet = QComboBox(dlg_imp)
+        cbo_sheet.addItem("Otomatis Semua Sheet (Multi-Sheet / SINCAL / Split Aset)")
+        for sn in sheet_names:
+            cbo_sheet.addItem(sn)
+
+        cbo_peran = QComboBox(dlg_imp)
+        cbo_peran.addItems([
+            "OTOMATIS (Deteksi Gardu / Tiang / APP / JTR / SLTR)",
+            "GARDU (Simbol Segitiga Kerucut Biru)",
+            "TIANG (Simbol Titik Hitam Sederhana)",
+            "APP (Simbol Titik Pelanggan)",
+            "JTR (Garis Terang Sian Elektrik)",
+            "SLTR (Garis Gelap Sambungan Luar)",
+        ])
+
         cbo_x = QComboBox(dlg_imp)
-        cbo_x.addItems(field_names)
         cbo_y = QComboBox(dlg_imp)
-        cbo_y.addItems(field_names)
         cbo_crs = QComboBox(dlg_imp)
-        cbo_crs.addItems(["EPSG:4326 (WGS 84 Derajat)", "EPSG:32750 (UTM 50S Meter)", "EPSG:3857 (Pseudo-Mercator)"])
+        cbo_crs.addItems([
+            "Otomatis (Deteksi dari Koordinat)",
+            "EPSG:4326 (WGS 84 Derajat)",
+            "EPSG:3857 (Pseudo-Mercator)",
+            "EPSG:32750 (UTM 50S Meter)",
+        ])
 
-        # Auto-select kolom X/LONG dan Y/LAT jika ada
-        for idx, fn in enumerate(field_names):
-            fl = fn.lower()
-            if fl in ("long", "lon", "longitude", "longitudex", "x", "koordinat_x"):
-                cbo_x.setCurrentIndex(idx)
-            if fl in ("lat", "latitude", "latitudey", "y", "koordinat_y"):
-                cbo_y.setCurrentIndex(idx)
+        def _segarkan_kolom_sheet():
+            mode_auto = cbo_sheet.currentIndex() == 0
+            cbo_x.clear()
+            cbo_y.clear()
+            cbo_x.setEnabled(not mode_auto)
+            cbo_y.setEnabled(not mode_auto)
+            if mode_auto:
+                cbo_x.addItem("(Deteksi Otomatis per Sheet)")
+                cbo_y.addItem("(Deteksi Otomatis per Sheet)")
+                return
+            sn = cbo_sheet.currentText()
+            hdrs, _ = sheets.get(sn, ([], []))
+            cbo_x.addItems(hdrs)
+            cbo_y.addItems(hdrs)
+            info_k = deteksi_kolom_koordinat(hdrs)
+            if info_k["x"] and info_k["x"] in hdrs:
+                cbo_x.setCurrentText(info_k["x"])
+            if info_k["y"] and info_k["y"] in hdrs:
+                cbo_y.setCurrentText(info_k["y"])
 
+        cbo_sheet.currentIndexChanged.connect(_segarkan_kolom_sheet)
+        _segarkan_kolom_sheet()
+
+        form.addRow("Sumber Sheet:", cbo_sheet)
+        form.addRow("Jenis Aset & Simbol:", cbo_peran)
         form.addRow("Kolom Bujur / X:", cbo_x)
         form.addRow("Kolom Lintang / Y:", cbo_y)
         form.addRow("CRS Koordinat:", cbo_crs)
 
         btn_row = QHBoxLayout()
-        btn_ok = QPushButton("Buat Layer Titik", dlg_imp)
+        btn_ok = QPushButton("Buat Layer Bersimbol", dlg_imp)
         btn_cancel = QPushButton("Batal", dlg_imp)
         btn_ok.clicked.connect(dlg_imp.accept)
         btn_cancel.clicked.connect(dlg_imp.reject)
@@ -887,56 +1272,86 @@ class GeoConnectAIDialog(QDialog):
         if not eq_fn or eq_fn() != getattr(QDialog, "Accepted", 1):
             return
 
-        col_x = cbo_x.currentText()
-        col_y = cbo_y.currentText()
-        crs_auth = cbo_crs.currentText().split(" ")[0]
+        sheet_pilih = None if cbo_sheet.currentIndex() == 0 else cbo_sheet.currentText()
+        col_x_ov = None if sheet_pilih is None else cbo_x.currentText()
+        col_y_ov = None if sheet_pilih is None else cbo_y.currentText()
+        crs_teks = cbo_crs.currentText()
+        crs_ov = crs_teks.split(" ")[0] if crs_teks.startswith("EPSG:") else None
+        peran_teks = cbo_peran.currentText().split(" ")[0].strip().upper()
+        peran_ov = None if peran_teks == "OTOMATIS" else peran_teks
 
-        try:
-            from qgis import processing
-            res = processing.run(
-                "native:createpointslayerfromtable",
-                {
-                    "INPUT": tbl_layer,
-                    "XFIELD": col_x,
-                    "YFIELD": col_y,
-                    "TARGET_CRS": QgsCoordinateReferenceSystem(crs_auth),
-                    "OUTPUT": "memory:",
-                },
+        layer_dibuat = impor_tabel_koordinat_otomatis(
+            file_path=file_path,
+            sheet_terpilih=sheet_pilih,
+            col_x_override=col_x_ov,
+            col_y_override=col_y_ov,
+            crs_override=crs_ov,
+            peran_override=peran_ov,
+        )
+        if not layer_dibuat:
+            QMessageBox.warning(
+                self,
+                "Tidak Ada Koordinat Valid",
+                "Tidak ditemukan kolom koordinat (LAT/LONG, X/Y, atau WKT) yang valid pada berkas Excel/CSV.",
             )
-            out_lyr = res.get("OUTPUT")
-            if out_lyr and out_lyr.isValid():
-                out_lyr.setName(os.path.splitext(os.path.basename(file_path))[0])
-                QgsProject.instance().addMapLayer(out_lyr)
-                self._catat_log(f"Layer titik '{out_lyr.name()}' berhasil dibuat dari Excel/CSV.", "SUCCESS")
-                self._auto_deteksi_layer_pln()
-                self._validasi_input()
-                return
-        except Exception:
-            pass
+            return
 
-        # Fallback manual jika modul processing tidak aktif
-        from qgis.core import QgsFeature, QgsGeometry, QgsPointXY
-        pt_lyr = QgsVectorLayer(f"Point?crs={crs_auth}", os.path.splitext(os.path.basename(file_path))[0], "memory")
-        pr = pt_lyr.dataProvider()
-        pr.addAttributes(tbl_layer.fields().toList())
-        pt_lyr.updateFields()
-        feats = []
-        for f in tbl_layer.getFeatures():
-            try:
-                xv = float(f[col_x])
-                yv = float(f[col_y])
-                nf = QgsFeature(pt_lyr.fields())
-                nf.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(xv, yv)))
-                nf.setAttributes(f.attributes())
-                feats.append(nf)
-            except (ValueError, TypeError):
+        nama_dasar = os.path.splitext(os.path.basename(file_path))[0]
+        prj = QgsProject.instance()
+        root = prj.layerTreeRoot()
+        nama_grup = f"{nama_dasar}_Excel"
+        grup_lama = root.findGroup(nama_grup) if root is not None and hasattr(root, "findGroup") else None
+        while grup_lama is not None:
+            for node in grup_lama.findLayers():
+                lyr_l = node.layer()
+                if lyr_l is not None and lyr_l.providerType() == "memory":
+                    prj.removeMapLayer(lyr_l.id())
+            parent_g = grup_lama.parent() or root
+            parent_g.removeChildNode(grup_lama)
+            grup_lama = root.findGroup(nama_grup)
+
+        grup_excel = root.insertGroup(0, nama_grup) if root is not None else None
+        urutan_tampil = ["APP", "TIANG", "GARDU", "SLTR", "JTR"]
+        kunci_urut = [k for k in urutan_tampil if k in layer_dibuat] + [
+            k for k in layer_dibuat if k not in urutan_tampil
+        ]
+        ringkasan_impor = []
+        for k in kunci_urut:
+            lyr = layer_dibuat[k]
+            if lyr is None or not lyr.isValid():
                 continue
-        pr.addFeatures(feats)
-        pt_lyr.updateExtents()
-        QgsProject.instance().addMapLayer(pt_lyr)
-        self._catat_log(f"Layer titik '{pt_lyr.name()}' ({len(feats)} fitur) berhasil dimuat dari Excel/CSV.", "SUCCESS")
-        self._auto_deteksi_layer_pln()
+            if grup_excel is not None:
+                prj.addMapLayer(lyr, False)
+                grup_excel.addLayer(lyr)
+            else:
+                prj.addMapLayer(lyr)
+            ringkasan_impor.append(f"- {lyr.name()} ({lyr.featureCount()} fitur)")
+
+        peta_combo = {
+            "GARDU": self.cbo_gardu,
+            "APP": self.cbo_app,
+            "TIANG": getattr(self, "cbo_tiang", None),
+            "JTR": self.cbo_jtr,
+            "SLTR": getattr(self, "cbo_sltr", None),
+        }
+        for k, cbo in peta_combo.items():
+            if cbo is not None and k in layer_dibuat and layer_dibuat[k] is not None:
+                cbo.setLayer(layer_dibuat[k])
+
+        if hasattr(self, "lbl_project"):
+            self.lbl_project.setText(nama_dasar)
         self._validasi_input()
+        self._catat_log(
+            f"Berhasil mengimpor {len(ringkasan_impor)} layer bersimbol dari '{os.path.basename(file_path)}': "
+            + ", ".join(ringkasan_impor),
+            "SUCCESS",
+        )
+        QMessageBox.information(
+            self,
+            "Impor Excel/CSV Selesai",
+            f"Layer koordinat & simbol PLN berhasil dibuat ke grup '{nama_grup}':\n\n"
+            + "\n".join(ringkasan_impor),
+        )
 
     def _tampilkan_log_awal(self):
         """Menampilkan teks contoh alur log pada kotak log proses."""
@@ -945,10 +1360,10 @@ class GeoConnectAIDialog(QDialog):
             ("[12:04:02] Memvalidasi data sumber non-destruktif...", "#F3F4F6"),
             ("[12:04:03] Validasi data selesai. 0 baris data bermasalah.", "#F3F4F6"),
             ("[12:04:05] Graf jaringan terbentuk. Komponen aktif terdeteksi.", "#F3F4F6"),
-            ("[12:04:07] Auto-snapping JTR ke Gardu... siap dieksekusi.", "#F3F4F6"),
-            ("[12:04:09] Dangling line siap diperiksa dan disambung.", "#F3F4F6"),
-            ("[12:04:12] Deteksi anomali APP: verifikasi titik tidak terhubung.", "#F3F4F6"),
-            ("[12:04:13] Pembuatan usulan SLTR baru ke jaringan aktif.", "#F3F4F6"),
+            ("[12:04:07] Auto-snapping JTR Final ke Gardu & rapatkan celah siap dijalankan.", "#F3F4F6"),
+            ("[12:04:09] Deteksi anomali APP: verifikasi titik tidak terhubung.", "#F3F4F6"),
+            ("[12:04:12] Pembentukan SLTR Final berantai ke jaringan aktif.", "#F3F4F6"),
+            ("[12:04:13] Sinkronisasi T-junction JTR Final ↔ SLTR Final.", "#F3F4F6"),
             ("[12:04:14] Styling tematik & Layer Group siap dibentuk.", "#F3F4F6"),
             ("[12:04:14] Siap. Klik tombol 'Jalankan Proses' untuk memulai.", "#34D399"),
         ]
@@ -983,26 +1398,27 @@ class GeoConnectAIDialog(QDialog):
         layer_gardu = self.cbo_gardu.currentLayer()
         layer_jtr = self.cbo_jtr.currentLayer()
         layer_app = self.cbo_app.currentLayer()
+        layer_sltr = self.cbo_sltr.currentLayer() if hasattr(self, "cbo_sltr") else None
 
-        siap = (layer_gardu is not None) and (layer_jtr is not None) and (layer_app is not None)
+        siap = (layer_gardu is not None) and (layer_app is not None) and ((layer_jtr is not None) or (layer_sltr is not None))
         if not self.is_running:
             self.btn_jalankan.setEnabled(siap)
             if siap:
                 self.lbl_status.setText("Status: Layer wajib lengkap. Siap menjalankan pipeline.")
                 self.lbl_status.setStyleSheet("font-weight: 500; color: #059669; font-size: 11px;")
             else:
-                self.lbl_status.setText("Status: Harap pilih layer APP, JTR, dan Gardu.")
+                self.lbl_status.setText("Status: Harap pilih layer Gardu, APP, dan JTR.")
                 self.lbl_status.setStyleSheet("font-weight: 500; color: #B45309; font-size: 11px;")
 
     def _simpan_pengaturan(self):
         """Menyimpan pengaturan pengguna terakhir ke QgsSettings."""
+        self.settings.setValue("GeoConnectAI/settings_ver", 4)
         self.settings.setValue("GeoConnectAI/jtr_gardu_m", self.spin_jtr_gardu.value())
-        self.settings.setValue("GeoConnectAI/dangling_m", self.spin_dangling.value())
         self.settings.setValue("GeoConnectAI/app_cover_m", self.spin_app_cover.value())
         self.settings.setValue("GeoConnectAI/app_usulan_maks_m", self.spin_usulan_maks.value())
 
         self.settings.setValue("GeoConnectAI/proses_snapping", self.chk_snapping.isChecked())
-        self.settings.setValue("GeoConnectAI/proses_dangling", self.chk_dangling.isChecked())
+        self.settings.setValue("GeoConnectAI/proses_dangling", False)
         self.settings.setValue("GeoConnectAI/proses_anomali", self.chk_anomali.isChecked())
         self.settings.setValue("GeoConnectAI/proses_styling", self.chk_styling.isChecked())
         self.settings.setValue("GeoConnectAI/proses_group", self.chk_group.isChecked())
@@ -1010,21 +1426,24 @@ class GeoConnectAIDialog(QDialog):
 
     def _muat_pengaturan(self):
         """Memuat pengaturan pengguna terakhir dari QgsSettings."""
-        val = self.settings.value("GeoConnectAI/jtr_gardu_m", 10.0, type=float)
+        ver = self.settings.value("GeoConnectAI/settings_ver", 1, type=int)
+        val = self.settings.value("GeoConnectAI/jtr_gardu_m", 50.0, type=float)
+        if ver < 4:
+            if abs(val - 10.0) < 1e-6 or abs(val - 25.0) < 1e-6:
+                val = 50.0
+            self.settings.setValue("GeoConnectAI/jtr_gardu_m", val)
+            self.settings.setValue("GeoConnectAI/settings_ver", 4)
         self.spin_jtr_gardu.setValue(val)
-        val = self.settings.value("GeoConnectAI/dangling_m", 8.0, type=float)
-        self.spin_dangling.setValue(val)
         val = self.settings.value("GeoConnectAI/app_cover_m", 0.5, type=float)
         self.spin_app_cover.setValue(val)
         val = self.settings.value("GeoConnectAI/app_usulan_maks_m", 50.0, type=float)
         self.spin_usulan_maks.setValue(val)
 
         self.chk_snapping.setChecked(self.settings.value("GeoConnectAI/proses_snapping", True, type=bool))
-        self.chk_dangling.setChecked(self.settings.value("GeoConnectAI/proses_dangling", True, type=bool))
         self.chk_anomali.setChecked(self.settings.value("GeoConnectAI/proses_anomali", True, type=bool))
         self.chk_styling.setChecked(self.settings.value("GeoConnectAI/proses_styling", True, type=bool))
         self.chk_group.setChecked(self.settings.value("GeoConnectAI/proses_group", True, type=bool))
-        self.chk_sltr_berantai.setChecked(self.settings.value("GeoConnectAI/sltr_berantai", False, type=bool))
+        self.chk_sltr_berantai.setChecked(self.settings.value("GeoConnectAI/sltr_berantai", True, type=bool))
 
     def _jalankan_proses(self):
         """Menjalankan seluruh alur pemrosesan pipeline dalam satu klik."""
@@ -1039,7 +1458,7 @@ class GeoConnectAIDialog(QDialog):
 
         config.toleransi = ToleransiConfig(
             jtr_gardu_m=self.spin_jtr_gardu.value(),
-            dangling_m=self.spin_dangling.value(),
+            dangling_m=8.0,
             app_cover_m=self.spin_app_cover.value(),
             app_usulan_maks_m=self.spin_usulan_maks.value(),
         )
@@ -1051,11 +1470,12 @@ class GeoConnectAIDialog(QDialog):
             config.crs_kerja_auth_id = None
 
         config.proses_snapping = self.chk_snapping.isChecked()
-        config.proses_dangling = self.chk_dangling.isChecked()
+        config.proses_dangling = False
         config.proses_anomali_app = self.chk_anomali.isChecked()
         config.proses_styling = self.chk_styling.isChecked()
         config.proses_layer_group = self.chk_group.isChecked()
         config.sltr_berantai = self.chk_sltr_berantai.isChecked()
+        config.sltr_bercabang = True
 
         self.is_running = True
         self.cancel_requested = False
@@ -1090,9 +1510,10 @@ class GeoConnectAIDialog(QDialog):
 
         if hasil.sukses:
             r = hasil.ringkasan or {}
-            anomali_count = r.get("app_tidak_ada", 0)
+            app_total = r.get("app_total", 0)
+            app_final = r.get("app_tersambung_final", r.get("app_ada", 0))
             usulan_count = r.get("sltr_usulan_dibuat", 0)
-            status_teks = f"Status: Proses selesai — {anomali_count} anomali ditemukan, {usulan_count} usulan dibuat"
+            status_teks = f"Status: Proses selesai — {app_final}/{app_total} APP tersambung SLTR Final (Hijau)"
             self.lbl_status.setText(status_teks)
             self.lbl_status.setStyleSheet("font-weight: 500; color: #059669; font-size: 11px;")
             self._catat_log("Selesai. Siap untuk ditinjau dan diekspor.", "SUCCESS")
@@ -1102,10 +1523,9 @@ class GeoConnectAIDialog(QDialog):
                 self,
                 "GeoConnect-AI Selesai",
                 f"Proses otomatisasi topologi berhasil diselesaikan!\n\n"
-                f"- Ujung JTR Ter-snap: {r.get('jtr_snapped', 0)}\n"
-                f"- Dangling Tersambung: {r.get('dangling_tersambung', 0)}\n"
-                f"- APP Anomali (TIDAK ADA): {anomali_count}\n"
-                f"- Usulan SLTR Dibuat: {usulan_count}\n\n"
+                f"- Ujung JTR Final Ter-snap: {r.get('jtr_snapped', 0)}\n"
+                f"- APP Tersambung SLTR Final (Hijau): {app_final}/{app_total}\n"
+                f"- SLTR Final (Asli + Usulan): {r.get('sltr_asli_disalin', 0) + usulan_count}\n\n"
                 f"Hasil telah ditampilkan di kanvas QGIS dalam grup '{hasil.nama_grup_hasil or 'master_done'}'.",
             )
         else:

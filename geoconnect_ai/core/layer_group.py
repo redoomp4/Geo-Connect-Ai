@@ -85,19 +85,15 @@ def kelompokkan_layer(
     layer_gardu_hasil: Optional[Any] = None,
     layer_tiang_hasil: Optional[Any] = None,
     nama_master: Optional[str] = None,
+    layer_jaringan_gabungan: Optional[Any] = None,
 ) -> Optional[Any]:
     """Mengelompokkan layer hasil analisis ke grup teratas pada QGIS Layer Tree.
 
     Nama grup = '<nama_master>_done'. Jika grup dengan nama yang sama sudah ada
     (hasil proses sebelumnya), grup lama diganti dengan hasil terbaru.
 
-    Urutan layer di dalam grup (dari atas ke bawah):
-    1. APP Anomali (Titik)
-    2. Tiang TR (Titik, opsional)
-    3. Gardu Distribusi (Titik, opsional)
-    4. SLTR Usulan (Garis SLTR asli + usulan)
-    5. Penyambungan Dangling (Garis putus-putus)
-    6. JTR Snapping (Garis)
+    Jika `layer_jaringan_gabungan` tersedia, SLTR dan JTR ditampilkan langsung
+    sebagai satu layer terpadu ('JTR & SLTR Terpadu') agar rapi dan tersambung utuh.
     """
     prj = project or (QgsProject.instance() if QgsProject else None)
     if prj is None:
@@ -117,15 +113,22 @@ def kelompokkan_layer(
     group = root.insertGroup(0, nama_group)
 
     # Urutan: titik di atas garis agar Tiang & Gardu tidak tertutup garis JTR/SLTR.
-    # Tiang di atas Gardu agar tiang yang berimpit dengan gardu tetap terlihat.
-    urutan_layer = [
-        layer_app_anomali,
-        layer_tiang_hasil,
-        layer_gardu_hasil,
-        layer_sltr_usulan,
-        layer_dangling,
-        layer_jtr_snapped,
-    ]
+    # Layer garis hanya 2 layer tunggal: SLTR Final dan JTR Final (tanpa Dangling).
+    if layer_jaringan_gabungan is not None and hasattr(layer_jaringan_gabungan, "isValid") and layer_jaringan_gabungan.isValid():
+        urutan_layer = [
+            layer_app_anomali,
+            layer_tiang_hasil,
+            layer_gardu_hasil,
+            layer_jaringan_gabungan,
+        ]
+    else:
+        urutan_layer = [
+            layer_app_anomali,
+            layer_tiang_hasil,
+            layer_gardu_hasil,
+            layer_sltr_usulan,
+            layer_jtr_snapped,
+        ]
 
     for lyr in urutan_layer:
         if lyr is not None and hasattr(lyr, "isValid") and lyr.isValid():

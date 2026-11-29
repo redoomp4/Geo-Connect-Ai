@@ -109,24 +109,30 @@ def ekstrak_ujung_segmen(segmen: Any) -> Optional[Tuple[Tuple[float, float], Tup
         panjang = geom.length() if hasattr(geom, "length") else 0.0
         sid = segmen.id() if hasattr(segmen, "id") else id(segmen)
 
-        # Ambil titik pertama dan terakhir
-        if hasattr(geom, "asPolyline"):
-            pts = geom.asPolyline()
-            if pts and len(pts) >= 2:
-                return ((pts[0].x(), pts[0].y()), (pts[-1].x(), pts[-1].y()), panjang, sid)
+        # Ambil titik pertama dan terakhir dengan aman untuk LineString & MultiLineString
+        is_multi = hasattr(geom, "isMultipart") and geom.isMultipart()
+        if not is_multi and hasattr(geom, "asPolyline"):
+            try:
+                pts = geom.asPolyline()
+                if pts and len(pts) >= 2:
+                    return ((pts[0].x(), pts[0].y()), (pts[-1].x(), pts[-1].y()), panjang, sid)
+            except Exception:
+                pass
 
-        # Fallback ke multipart jika ada
         if hasattr(geom, "asMultiPolyline"):
-            multi = geom.asMultiPolyline()
-            if multi and len(multi) > 0 and len(multi[0]) >= 2:
-                first_line = multi[0]
-                last_line = multi[-1]
-                return (
-                    (first_line[0].x(), first_line[0].y()),
-                    (last_line[-1].x(), last_line[-1].y()),
-                    panjang,
-                    sid,
-                )
+            try:
+                multi = geom.asMultiPolyline()
+                if multi and len(multi) > 0 and len(multi[0]) >= 2:
+                    first_line = multi[0]
+                    last_line = multi[-1]
+                    return (
+                        (first_line[0].x(), first_line[0].y()),
+                        (last_line[-1].x(), last_line[-1].y()),
+                        panjang,
+                        sid,
+                    )
+            except Exception:
+                pass
 
         # Fallback melalui vertex(0) dan vertex(n-1)
         if hasattr(geom, "vertexAtOffset"):
@@ -138,6 +144,41 @@ def ekstrak_ujung_segmen(segmen: Any) -> Optional[Tuple[Tuple[float, float], Tup
                 pass
 
     return None
+
+
+def ekstrak_semua_vertex_segmen(segmen: Any) -> List[Tuple[float, float]]:
+    """Mengekstrak seluruh vertex (termasuk vertex tengah untuk T-junction) dari segmen garis."""
+    if isinstance(segmen, dict):
+        hasil = []
+        if "start" in segmen and segmen["start"] is not None:
+            hasil.append(segmen["start"])
+        if "end" in segmen and segmen["end"] is not None:
+            hasil.append(segmen["end"])
+        return hasil
+
+    if hasattr(segmen, "geometry"):
+        geom = segmen.geometry()
+        if geom is None or geom.isNull() or geom.isEmpty():
+            return []
+
+        is_multi = hasattr(geom, "isMultipart") and geom.isMultipart()
+        if not is_multi and hasattr(geom, "asPolyline"):
+            try:
+                pts = geom.asPolyline()
+                if pts:
+                    return [(p.x(), p.y()) for p in pts]
+            except Exception:
+                pass
+
+        if hasattr(geom, "asMultiPolyline"):
+            try:
+                multi = geom.asMultiPolyline()
+                if multi:
+                    return [(p.x(), p.y()) for part in multi for p in part]
+            except Exception:
+                pass
+
+    return []
 
 
 def ekstrak_titik_gardu(gardu: Any) -> Optional[Tuple[Tuple[float, float], Any]]:
@@ -208,6 +249,12 @@ def bangun_graf(
 
         node_to_segmen[k1].add(sid)
         node_to_segmen[k2].add(sid)
+
+        for px, py in ekstrak_semua_vertex_segmen(s):
+            km = kunci_node(px, py, epsilon)
+            uf.make_set(km)
+            uf.union(k1, km)
+            node_to_segmen[km].add(sid)
 
         segmen_info[sid] = {
             "segmen_obj": s,

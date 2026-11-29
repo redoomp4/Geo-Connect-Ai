@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 class ToleransiConfig:
     """Pengaturan toleransi jarak (dalam satuan meter) untuk analisis topologi."""
 
-    jtr_gardu_m: float = 10.0
+    jtr_gardu_m: float = 50.0
     dangling_m: float = 8.0
     app_cover_m: float = 0.5
     app_usulan_maks_m: float = 50.0
@@ -47,11 +47,12 @@ class PipelineConfig:
     crs_kerja_auth_id: Optional[str] = None
 
     proses_snapping: bool = True
-    proses_dangling: bool = True
+    proses_dangling: bool = False
     proses_anomali_app: bool = True
     proses_styling: bool = True
     proses_layer_group: bool = True
     sltr_berantai: bool = False
+    sltr_bercabang: bool = True
 
 
 @dataclass
@@ -66,6 +67,10 @@ class HasilPipeline:
     layer_dangling: Optional[Any] = None
     layer_app_anomali: Optional[Any] = None
     layer_sltr_usulan: Optional[Any] = None
+    layer_jaringan_gabungan: Optional[Any] = None
+    layer_gardu_hasil: Optional[Any] = None
+    layer_tiang_hasil: Optional[Any] = None
+    nama_grup_hasil: Optional[str] = None
 
     ringkasan: Dict[str, Any] = field(default_factory=dict)
     data_bermasalah: List[Dict[str, Any]] = field(default_factory=list)

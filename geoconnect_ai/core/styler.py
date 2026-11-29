@@ -1,11 +1,14 @@
 """Modul styling visual untuk layer-layer hasil analisis GeoConnect-AI.
 
-Menerapkan simbologi tematik (QgsCategorizedSymbolRenderer):
-- APP ADA: Titik hijau kecil
-- APP TIDAK ADA: Titik merah lebih besar (anomali)
-- SLTR Usulan: Garis oranye putus-putus
-- Penyambungan Dangling: Garis biru muda putus-putus
-- JTR Snapping: Garis SNAPPED (cyan/emerald) dan UTUH (slate)
+Menerapkan simbologi tematik PLN:
+- APP ADA: Titik hijau (#10B981)
+- APP TIDAK ADA: Titik merah mencolok (#EF4444)
+- SLTR Eksisting (ASLI): Garis hijau hutan gelap solid (#14532D)
+- SLTR Usulan: Garis merah-bata gelap putus-putus (#9A3412)
+- Penyambungan Dangling: Garis ungu elektrik putus-putus (#A855F7)
+- JTR Snapping: SNAPPED neon mint terang (#00E676) & UTUH sian elektrik terang (#00B8FF)
+- Gardu Distribusi: Simbol Segitiga Kerucut biru (#1D4ED8)
+- Tiang TR: Titik hitam sederhana ringan tanpa halo putih (#111827)
 """
 
 from typing import Any, Optional
@@ -53,13 +56,32 @@ def get_qt_solid_line():
 
 
 def terapkan_style_app_anomali(layer_app: Any) -> bool:
-    """Menerapkan simbologi kategorisasi pada layer APP Anomali.
-
-    - ADA: Titik hijau kecil (diameter 2.0 mm)
-    - TIDAK ADA: Titik merah mencolok (diameter 3.8 mm)
-    """
+    """Menerapkan simbologi pada layer APP (Hijau tunggal bila 100% tersambung, atau kategorisasi ADA/TIDAK ADA)."""
     if layer_app is None or QgsCategorizedSymbolRenderer is None:
         return False
+
+    # Jika seluruh APP sudah tersambung ke SLTR Final (tidak ada 'TIDAK ADA'), tampilkan hijau semua
+    ada_fitur = hasattr(layer_app, "featureCount") and layer_app.featureCount() > 0
+    ada_anomali_tersisa = False
+    if ada_fitur and hasattr(layer_app, "fields") and layer_app.fields().indexOf("STATUS") != -1:
+        for f in layer_app.getFeatures():
+            if str(f["STATUS"] or "").upper() != "ADA":
+                ada_anomali_tersisa = True
+                break
+
+    if ada_fitur and not ada_anomali_tersisa:
+        sym_hijau = QgsMarkerSymbol.createSimple({
+            "name": "circle",
+            "color": "#10B981",
+            "outline_color": "#065F46",
+            "outline_width": "0.4",
+            "size": "2.4",
+        })
+        from qgis.core import QgsSingleSymbolRenderer
+        layer_app.setRenderer(QgsSingleSymbolRenderer(sym_hijau))
+        if hasattr(layer_app, "triggerRepaint"):
+            layer_app.triggerRepaint()
+        return True
 
     categories = []
 
@@ -91,56 +113,35 @@ def terapkan_style_app_anomali(layer_app: Any) -> bool:
 
 
 def terapkan_style_sltr_usulan(layer_sltr: Any) -> bool:
-    """Menerapkan simbologi untuk SLTR (USULAN: garis oranye putus-putus, ASLI: garis kuning-emas/hijau muda solid)."""
+    """Menerapkan simbologi 1 simbol tunggal gelap solid untuk SLTR Final (ASLI + USULAN menyatu)."""
     if layer_sltr is None or QgsLineSymbol is None:
         return False
 
-    if QgsCategorizedSymbolRenderer is not None and hasattr(layer_sltr, "fields") and layer_sltr.fields().indexOf("STATUS") != -1:
-        categories = []
-        sym_usulan = QgsLineSymbol.createSimple({
-            "color": "#F59E0B",  # Amber / Orange
-            "width": "0.75",
-            "line_style": "dash",
-        })
-        categories.append(QgsRendererCategory("USULAN", sym_usulan, "USULAN (SLTR Baru)"))
-
-        sym_asli = QgsLineSymbol.createSimple({
-            "color": "#65A30D",  # Lime / Olive Green untuk SLTR eksisting
-            "width": "0.45",
-            "line_style": "solid",
-        })
-        categories.append(QgsRendererCategory("ASLI", sym_asli, "ASLI (SLTR Eksisting Dataset)"))
-
-        renderer = QgsCategorizedSymbolRenderer("STATUS", categories)
-        layer_sltr.setRenderer(renderer)
-        if hasattr(layer_sltr, "triggerRepaint"):
-            layer_sltr.triggerRepaint()
-        return True
-
-    sym_usulan = QgsLineSymbol.createSimple({
-        "color": "#F59E0B",  # Amber / Orange
-        "width": "0.7",
-        "line_style": "dash",
+    sym_sltr = QgsLineSymbol.createSimple({
+        "color": "#14532D",  # Deep Forest Green gelap agar kontras & menyatu 1 layer SLTR Final
+        "width": "0.75",
+        "line_style": "solid",
     })
     if hasattr(layer_sltr, "setRenderer"):
         from qgis.core import QgsSingleSymbolRenderer
-        layer_sltr.setRenderer(QgsSingleSymbolRenderer(sym_usulan))
+        layer_sltr.setRenderer(QgsSingleSymbolRenderer(sym_sltr))
         if hasattr(layer_sltr, "triggerRepaint"):
             layer_sltr.triggerRepaint()
     return True
 
 
 def terapkan_style_gardu(layer_gardu: Any) -> bool:
-    """Menerapkan simbol titik biru mencolok untuk Gardu Distribusi."""
+    """Menerapkan simbol Segitiga Kerucut biru mencolok untuk Gardu Distribusi."""
     if layer_gardu is None or QgsMarkerSymbol is None:
         return False
 
     sym_gardu = QgsMarkerSymbol.createSimple({
-        "name": "square",
+        "name": "triangle",
         "color": "#1D4ED8",  # Royal Blue
-        "outline_color": "#FFFFFF",
-        "outline_width": "0.7",
-        "size": "4.4",
+        "outline_color": "#0F172A",
+        "outline_width": "0.35",
+        "size": "3.8",
+        "offset": "0,-0.45",
     })
     if hasattr(layer_gardu, "setRenderer"):
         from qgis.core import QgsSingleSymbolRenderer
@@ -151,16 +152,17 @@ def terapkan_style_gardu(layer_gardu: Any) -> bool:
 
 
 def terapkan_style_tiang(layer_tiang: Any) -> bool:
-    """Menerapkan simbol titik tiang TR (lingkaran abu-abu tua/hitam dengan tepi putih)."""
+    """Menerapkan simbol titik tiang TR hitam sederhana dan ringan tanpa halo putih tebal."""
     if layer_tiang is None or QgsMarkerSymbol is None:
         return False
 
     sym_tiang = QgsMarkerSymbol.createSimple({
         "name": "circle",
-        "color": "#334155",  # Slate Dark
-        "outline_color": "#F8FAFC",
-        "outline_width": "0.5",
-        "size": "2.8",
+        "color": "#111827",  # Hitam pekat solid
+        "outline_color": "#111827",
+        "outline_style": "no",
+        "outline_width": "0",
+        "size": "1.6",
     })
     if hasattr(layer_tiang, "setRenderer"):
         from qgis.core import QgsSingleSymbolRenderer
@@ -171,13 +173,13 @@ def terapkan_style_tiang(layer_tiang: Any) -> bool:
 
 
 def terapkan_style_dangling(layer_dangling: Any) -> bool:
-    """Menerapkan garis biru muda putus-putus untuk Penyambungan Dangling."""
+    """Menerapkan garis ungu elektrik putus-putus untuk Penyambungan Dangling."""
     if layer_dangling is None or QgsLineSymbol is None:
         return False
 
     sym_dangling = QgsLineSymbol.createSimple({
-        "color": "#00B4D8", # Cyan / Blue
-        "width": "0.7",
+        "color": "#A855F7",  # Electric Purple agar beda dari JTR Sian & SLTR Gelap
+        "width": "0.75",
         "line_style": "dash",
     })
     if hasattr(layer_dangling, "setRenderer"):
@@ -189,30 +191,102 @@ def terapkan_style_dangling(layer_dangling: Any) -> bool:
 
 
 def terapkan_style_jtr_snapping(layer_jtr: Any) -> bool:
-    """Menerapkan simbologi kategorisasi untuk JTR Snapping (SNAPPED vs UTUH)."""
-    if layer_jtr is None or QgsCategorizedSymbolRenderer is None:
+    """Menerapkan simbologi 1 simbol tunggal terang mencolok untuk JTR Final (SNAPPED + UTUH menyatu)."""
+    if layer_jtr is None or QgsLineSymbol is None:
         return False
 
-    categories = []
-
-    sym_snapped = QgsLineSymbol.createSimple({
-        "color": "#06D6A0",
-        "width": "0.8",
+    sym_jtr = QgsLineSymbol.createSimple({
+        "color": "#00B8FF",  # Electric Cyan terang mencolok menyatu dalam 1 layer JTR Final
+        "width": "0.95",
         "line_style": "solid",
     })
-    cat_snapped = QgsRendererCategory("SNAPPED", sym_snapped, "SNAPPED (Bergeser ke Gardu)")
-    categories.append(cat_snapped)
-
-    sym_utuh = QgsLineSymbol.createSimple({
-        "color": "#475569",
-        "width": "0.5",
-        "line_style": "solid",
-    })
-    cat_utuh = QgsRendererCategory("UTUH", sym_utuh, "UTUH (Tidak Berubah)")
-    categories.append(cat_utuh)
-
-    renderer = QgsCategorizedSymbolRenderer("STATUS", categories)
-    layer_jtr.setRenderer(renderer)
-    if hasattr(layer_jtr, "triggerRepaint"):
-        layer_jtr.triggerRepaint()
+    if hasattr(layer_jtr, "setRenderer"):
+        from qgis.core import QgsSingleSymbolRenderer
+        layer_jtr.setRenderer(QgsSingleSymbolRenderer(sym_jtr))
+        if hasattr(layer_jtr, "triggerRepaint"):
+            layer_jtr.triggerRepaint()
     return True
+
+
+def terapkan_style_jaringan_gabungan(layer_jaringan: Any) -> bool:
+    """Menerapkan simbologi tematik untuk layer gabungan JTR + Dangling + SLTR."""
+    if layer_jaringan is None or QgsLineSymbol is None or QgsCategorizedSymbolRenderer is None:
+        return False
+
+    categories = [
+        QgsRendererCategory(
+            "JTR_SNAPPED",
+            QgsLineSymbol.createSimple({"color": "#00E676", "width": "1.0", "line_style": "solid"}),
+            "JTR Snapped (Tersambung Gardu)",
+        ),
+        QgsRendererCategory(
+            "JTR_UTUH",
+            QgsLineSymbol.createSimple({"color": "#00B8FF", "width": "0.9", "line_style": "solid"}),
+            "JTR Utuh",
+        ),
+        QgsRendererCategory(
+            "DANGLING_TERSAMBUNG",
+            QgsLineSymbol.createSimple({"color": "#A855F7", "width": "0.85", "line_style": "dash"}),
+            "Penyambungan Dangling",
+        ),
+        QgsRendererCategory(
+            "SLTR_ASLI",
+            QgsLineSymbol.createSimple({"color": "#14532D", "width": "0.65", "line_style": "solid"}),
+            "SLTR Asli (Eksisting)",
+        ),
+        QgsRendererCategory(
+            "SLTR_USULAN",
+            QgsLineSymbol.createSimple({"color": "#9A3412", "width": "0.75", "line_style": "dash"}),
+            "SLTR Usulan (Baru)",
+        ),
+    ]
+
+    layer_jaringan.setRenderer(QgsCategorizedSymbolRenderer("STATUS", categories))
+    if hasattr(layer_jaringan, "triggerRepaint"):
+        layer_jaringan.triggerRepaint()
+    return True
+
+
+def _terapkan_simbol_tunggal(layer: Any, props: dict, is_line: bool = False) -> bool:
+    """Menerapkan simbologi tunggal secara seragam pada layer hasil impor atau sumber."""
+    if layer is None or not hasattr(layer, "setRenderer"):
+        return False
+    cls_sym = QgsLineSymbol if is_line else QgsMarkerSymbol
+    if cls_sym is None:
+        return False
+    from qgis.core import QgsSingleSymbolRenderer
+    sym = cls_sym.createSimple(props)
+    layer.setRenderer(QgsSingleSymbolRenderer(sym))
+    if hasattr(layer, "triggerRepaint"):
+        layer.triggerRepaint()
+    return True
+
+
+def terapkan_simbol_aset_pln(layer: Any, jenis: str) -> bool:
+    """Menerapkan simbol standar PLN (Gardu, Tiang, APP, JTR, SLTR) sesuai jenis layer."""
+    j = (jenis or "").strip().upper()
+    if j == "GARDU":
+        return terapkan_style_gardu(layer)
+    if j == "TIANG":
+        return terapkan_style_tiang(layer)
+    if j == "APP":
+        return _terapkan_simbol_tunggal(layer, {
+            "name": "circle",
+            "color": "#10B981",
+            "outline_color": "#065F46",
+            "outline_width": "0.4",
+            "size": "2.4",
+        }, is_line=False)
+    if j == "JTR":
+        return _terapkan_simbol_tunggal(layer, {
+            "color": "#00B8FF",
+            "width": "0.9",
+            "line_style": "solid",
+        }, is_line=True)
+    if j == "SLTR":
+        return _terapkan_simbol_tunggal(layer, {
+            "color": "#14532D",
+            "width": "0.65",
+            "line_style": "solid",
+        }, is_line=True)
+    return False

@@ -30,7 +30,14 @@ except ImportError:
     QVariant = None
 
 from .nearest import cari_terdekat
-from .validator import ambil_nilai_id
+from .sltr_berantai import ekstrak_daftar_polyline
+from .validator import (
+    ambil_nilai_id,
+    bangun_skema_gabungan,
+    buat_field_qgis,
+    susun_atribut_dengan_asal,
+    tambah_fitur_memori_aman,
+)
 
 
 class HasilUsulanSLTR:
@@ -50,24 +57,31 @@ def buat_sltr_usulan(
     app_usulan_maks_m: float = 50.0,
     field_id_jaringan: Optional[str] = None,
     crs: Optional[Any] = None,
+    daftar_sltr_asli: Optional[List[Any]] = None,
+    field_id_sltr: Optional[str] = None,
 ) -> HasilUsulanSLTR:
     """Membuat garis SLTR Usulan dari APP berstatus TIDAK ADA ke jaringan aktif terdekat."""
     hasil = HasilUsulanSLTR()
     auth_id = crs.authid() if (crs and hasattr(crs, "authid")) else "EPSG:32750"
 
     layer_usulan = None
+    peta_salin: List[Tuple[int, int]] = []
+    jumlah_kolom = 4
     if QgsVectorLayer is not None:
         layer_usulan = QgsVectorLayer(
-            f"LineString?crs={auth_id}", "SLTR Usulan", "memory"
+            f"LineString?crs={auth_id}", "SLTR Final", "memory"
         )
         pr = layer_usulan.dataProvider()
-        fields = QgsFields()
-        fields.append(QgsField("ID_APP", QVariant.String if QVariant else 10, len=50))
-        fields.append(QgsField("ID_TARGET", QVariant.String if QVariant else 10, len=50))
-        fields.append(QgsField("JARAK_M", QVariant.Double if QVariant else 6, prec=3))
-        fields.append(QgsField("STATUS", QVariant.String if QVariant else 10, len=15))
-        pr.addAttributes(fields)
+        fields_dasar = [
+            buat_field_qgis("ID_APP", "string"),
+            buat_field_qgis("ID_TARGET", "string"),
+            buat_field_qgis("JARAK_M", "double", prec=3),
+            buat_field_qgis("STATUS", "string"),
+        ]
+        fields, peta_salin, _ = bangun_skema_gabungan(fields_dasar, daftar_sltr_asli)
+        pr.addAttributes(fields.toList() if hasattr(fields, "toList") else fields)
         layer_usulan.updateFields()
+        jumlah_kolom = layer_usulan.fields().count()
 
     if not daftar_jaringan_aktif:
         hasil.jumlah_tanpa_usulan = len(daftar_app_anomali)
@@ -112,7 +126,15 @@ def buat_sltr_usulan(
             and pt_target is not None
         ):
             target_id_val = dict_id_aktif.get(fid_target)
-            pt_app = geom_app.asPoint() if hasattr(geom_app, "asPoint") else None
+            pt_app = None
+            try:
+                if hasattr(geom_app, "isMultipart") and geom_app.isMultipart():
+                    mpts = geom_app.asMultiPoint()
+                    pt_app = mpts[0] if mpts else None
+                elif hasattr(geom_app, "asPoint"):
+                    pt_app = geom_app.asPoint()
+            except Exception:
+                pt_app = None
             if pt_app is None:
                 continue
 
@@ -121,15 +143,18 @@ def buat_sltr_usulan(
                 QgsPointXY(pt_target.x(), pt_target.y()),
             ]) if QgsGeometry else None
 
-            f_usulan = QgsFeature(u_idx) if QgsFeature else None
+            f_usulan = QgsFeature(layer_usulan.fields()) if (QgsFeature and layer_usulan is not None) else (QgsFeature(u_idx) if QgsFeature else None)
             if f_usulan is not None:
                 f_usulan.setGeometry(geom_line)
-                f_usulan.setAttributes([
-                    str(id_app),
-                    str(target_id_val) if target_id_val is not None else "",
-                    round(jarak, 3),
-                    "USULAN",
-                ])
+                f_usulan.setAttributes(susun_atribut_dengan_asal(
+                    jumlah_kolom,
+                    [
+                        str(id_app),
+                        str(target_id_val) if target_id_val is not None else "",
+                        round(jarak, 3),
+                        "USULAN",
+                    ],
+                ))
                 daftar_fitur_baru.append(f_usulan)
 
             hasil.jumlah_usulan += 1
@@ -150,9 +175,34 @@ def buat_sltr_usulan(
                 "geom": None,
             })
 
+    if daftar_sltr_asli and QgsFeature is not None and QgsGeometry is not None:
+        base_idx = len(daftar_fitur_baru)
+        for s_idx, f_sltr in enumerate(daftar_sltr_asli, start=1):
+            g_s = f_sltr.geometry() if hasattr(f_sltr, "geometry") else None
+            parts = ekstrak_daftar_polyline(g_s)
+            if not parts:
+                continue
+            sid = str(ambil_nilai_id(f_sltr, field_id_sltr, jenis="SLTR") or f"SLTR_{s_idx}")
+            for part in parts:
+                geom_part = QgsGeometry.fromPolylineXY(part)
+                if geom_part is None or geom_part.isNull() or geom_part.isEmpty():
+                    continue
+                f_asli = (
+                    QgsFeature(layer_usulan.fields())
+                    if layer_usulan is not None
+                    else QgsFeature(base_idx + len(daftar_fitur_baru) + 1)
+                )
+                f_asli.setGeometry(geom_part)
+                f_asli.setAttributes(susun_atribut_dengan_asal(
+                    jumlah_kolom,
+                    [sid, "", round(geom_part.length(), 3), "ASLI"],
+                    fitur_asal=f_sltr,
+                    peta_salin=peta_salin,
+                ))
+                daftar_fitur_baru.append(f_asli)
+
     if layer_usulan is not None and daftar_fitur_baru:
-        layer_usulan.dataProvider().addFeatures(daftar_fitur_baru)
-        layer_usulan.updateExtents()
+        tambah_fitur_memori_aman(layer_usulan, daftar_fitur_baru)
         hasil.fitur_hasil = list(layer_usulan.getFeatures())
     else:
         hasil.fitur_hasil = daftar_fitur_baru

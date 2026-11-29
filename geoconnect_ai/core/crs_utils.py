@@ -61,6 +61,48 @@ def hitung_epsg_utm(lon: float, lat: float) -> int:
     return 32600 + zona if lat >= 0.0 else 32700 + zona
 
 
+def infer_authid_dari_bounds(
+    xmin: float, xmax: float, ymin: float, ymax: float
+) -> str:
+    """Menebak kode EPSG dari batas koordinat (extent) jika metadata CRS hilang."""
+    max_x = max(abs(float(xmin)), abs(float(xmax)))
+    max_y = max(abs(float(ymin)), abs(float(ymax)))
+    if max_x == 0.0 and max_y == 0.0:
+        return "EPSG:32750"
+    if max_x <= 180.0 and max_y <= 90.0:
+        return "EPSG:4326"
+    # Easting UTM selalu < 1.000.000 m sedangkan Web Mercator Indonesia berada di ~10-15 juta m
+    if max_x >= 1_000_000.0:
+        return "EPSG:3857"
+    return "EPSG:32750"
+
+
+def infer_crs_dari_extent(extent):
+    """Mengembalikan QgsCoordinateReferenceSystem hasil inferensi dari QgsRectangle."""
+    if QgsCoordinateReferenceSystem is None:
+        return None
+    if extent is None or (hasattr(extent, "isNull") and extent.isNull()) or (hasattr(extent, "isEmpty") and extent.isEmpty()):
+        return QgsCoordinateReferenceSystem("EPSG:32750")
+    auth_id = infer_authid_dari_bounds(
+        extent.xMinimum(), extent.xMaximum(), extent.yMinimum(), extent.yMaximum()
+    )
+    crs = QgsCoordinateReferenceSystem(auth_id)
+    return crs if crs.isValid() else QgsCoordinateReferenceSystem("EPSG:32750")
+
+
+def pastikan_crs_layer(layer):
+    """Mengembalikan CRS layer yang valid, atau menebaknya dari extent jika layer tidak punya CRS."""
+    if QgsCoordinateReferenceSystem is None:
+        return None
+    if layer is None or not hasattr(layer, "crs"):
+        return QgsCoordinateReferenceSystem("EPSG:32750")
+    crs = layer.crs()
+    if crs is not None and crs.isValid():
+        return crs
+    extent = layer.extent() if hasattr(layer, "extent") else None
+    return infer_crs_dari_extent(extent)
+
+
 def tentukan_crs_kerja(
     layer_jtr=None,
     layer_gardu=None,
@@ -72,16 +114,8 @@ def tentukan_crs_kerja(
     Jika override_crs_auth_id diberikan, gunakan CRS tersebut.
     Jika layer memiliki CRS geografis (derajat, e.g. EPSG:4326),
     otomatis proyeksikan ke zona UTM yang sesuai.
-    Jika sudah terproyeksi, pertahankan CRS layer JTR.
-
-    Args:
-        layer_jtr: Layer garis JTR (utama).
-        layer_gardu: Layer titik Gardu (opsional fallback).
-        layer_app: Layer titik APP (opsional fallback).
-        override_crs_auth_id: Kode auth CRS manual (mis. 'EPSG:32750').
-
-    Returns:
-        QgsCoordinateReferenceSystem: CRS kerja yang valid.
+    Jika metadata CRS layer kosong, inferensi otomatis dilakukan dari extent.
+    Jika sudah terproyeksi, pertahankan CRS layer referensi.
     """
     if QgsCoordinateReferenceSystem is None:
         raise RuntimeError("QGIS core library tidak tersedia.")
@@ -91,21 +125,14 @@ def tentukan_crs_kerja(
         if crs_override.isValid():
             return crs_override
 
-    # Pilih layer referensi acuan
     layer_ref = layer_jtr or layer_gardu or layer_app
     if layer_ref is None or not hasattr(layer_ref, "crs"):
-        # Default fallback Balikpapan UTM 50S
         return QgsCoordinateReferenceSystem("EPSG:32750")
 
-    crs_sumber = layer_ref.crs()
-    if not crs_sumber.isValid():
-        return QgsCoordinateReferenceSystem("EPSG:32750")
-
-    # Jika sudah terproyeksi (bukan derajat/geografis), gunakan langsung
+    crs_sumber = pastikan_crs_layer(layer_ref)
     if not crs_sumber.isGeographic():
         return crs_sumber
 
-    # Hitung titik tengah extent layer untuk mencari zona UTM
     extent = layer_ref.extent()
     if extent.isNull() or extent.isEmpty():
         return QgsCoordinateReferenceSystem("EPSG:32750")
@@ -122,17 +149,14 @@ def tentukan_crs_kerja(
 
 
 def buat_transformasi(crs_sumber, crs_target, transform_context=None):
-    """Membuat objek QgsCoordinateTransform jika kedua CRS berbeda.
-
-    Args:
-        crs_sumber: CRS asal data.
-        crs_target: CRS target operasi.
-        transform_context: Konteks transformasi proyek QGIS.
-
-    Returns:
-        Optional[QgsCoordinateTransform]: Objek transform atau None jika sama.
-    """
+    """Membuat objek QgsCoordinateTransform jika kedua CRS valid dan berbeda."""
     if QgsCoordinateTransform is None:
+        return None
+    if crs_sumber is None or crs_target is None:
+        return None
+    if hasattr(crs_sumber, "isValid") and not crs_sumber.isValid():
+        return None
+    if hasattr(crs_target, "isValid") and not crs_target.isValid():
         return None
 
     if crs_sumber == crs_target or crs_sumber.authid() == crs_target.authid():

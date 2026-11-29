@@ -4,12 +4,35 @@ Mengelola siklus hidup plugin (initGui, unload, run), registrasi menu,
 serta pembukaan dialog antarmuka utama.
 """
 
+import importlib
 import os
+import sys
 from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction
 
 from .ui.dialog import GeoConnectAIDialog
+
+
+_URUTAN_RELOAD_MODUL = (
+    "geoconnect_ai.core.config",
+    "geoconnect_ai.core.validator",
+    "geoconnect_ai.core.crs_utils",
+    "geoconnect_ai.core.nearest",
+    "geoconnect_ai.core.graph_builder",
+    "geoconnect_ai.core.snapping",
+    "geoconnect_ai.core.dangling",
+    "geoconnect_ai.core.anomali_app",
+    "geoconnect_ai.core.sltr_berantai",
+    "geoconnect_ai.core.usulan",
+    "geoconnect_ai.core.styler",
+    "geoconnect_ai.core.layer_group",
+    "geoconnect_ai.core.exporter",
+    "geoconnect_ai.core.reporter",
+    "geoconnect_ai.core.excel_importer",
+    "geoconnect_ai.core.pipeline",
+    "geoconnect_ai.ui.dialog",
+)
 
 
 class GeoConnectAI:
@@ -59,10 +82,34 @@ class GeoConnectAI:
             self.dialog = None
 
     def run(self):
-        """Membuka atau mengaktifkan dialog utama GeoConnect-AI."""
-        if self.dialog is None:
-            self.dialog = GeoConnectAIDialog(parent=self.iface.mainWindow(), iface=self.iface)
+        """Membuka atau mengaktifkan dialog utama GeoConnect-AI dengan muat ulang aman."""
+        if self.dialog is not None and getattr(self.dialog, "is_running", False):
+            self.dialog.show()
+            self.dialog.raise_()
+            self.dialog.activateWindow()
+            return
 
+        if self.dialog is not None:
+            try:
+                self.dialog.close()
+                self.dialog.deleteLater()
+            except Exception:
+                pass
+            self.dialog = None
+
+        pkg_prefix = (__package__ or "geoconnect_ai").split(".")[0]
+        for suffix_mod in _URUTAN_RELOAD_MODUL:
+            mod_name = suffix_mod if pkg_prefix == "geoconnect_ai" else suffix_mod.replace("geoconnect_ai.", f"{pkg_prefix}.", 1)
+            mod = sys.modules.get(mod_name)
+            if mod is not None:
+                try:
+                    importlib.reload(mod)
+                except Exception:
+                    pass
+
+        from .ui.dialog import GeoConnectAIDialog as DialogTerbaru
+
+        self.dialog = DialogTerbaru(parent=self.iface.mainWindow(), iface=self.iface)
         self.dialog.show()
         self.dialog.raise_()
         self.dialog.activateWindow()
