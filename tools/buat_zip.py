@@ -6,6 +6,7 @@ dan file sementara, siap untuk 'Plugins > Manage and Install Plugins > Install f
 """
 
 import os
+import shutil
 import zipfile
 
 
@@ -13,6 +14,8 @@ def buat_paket_zip():
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     plugin_dir = os.path.join(repo_root, "geoconnect_ai")
     output_zip = os.path.join(repo_root, "geoconnect_ai.zip")
+    docs_dir = os.path.join(repo_root, "docs")
+    docs_zip = os.path.join(docs_dir, "geoconnect_ai.zip")
 
     if not os.path.exists(plugin_dir):
         raise FileNotFoundError(f"Direktori plugin tidak ditemukan: {plugin_dir}")
@@ -40,6 +43,10 @@ def buat_paket_zip():
                 zipf.write(full_path, zip_path)
                 file_count += 1
                 print(f"  + {zip_path}")
+
+    if os.path.exists(docs_dir):
+        shutil.copy2(output_zip, docs_zip)
+        print(f"Disalin ke situs dokumentasi: {docs_zip}")
 
     print(f"\nSelesai! {file_count} berkas dikemas ke dalam '{output_zip}'.")
     print("Petunjuk Instalasi di QGIS:")

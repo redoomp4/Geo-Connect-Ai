@@ -7,13 +7,25 @@ menggunakan `python -m unittest tests/test_unit_murni.py`.
 import math
 import unittest
 from geoconnect_ai.core.config import ToleransiConfig, PipelineConfig, HasilValidasi
-from geoconnect_ai.core.crs_utils import hitung_zona_utm, hitung_epsg_utm
+from geoconnect_ai.core.crs_utils import (
+    hitung_zona_utm,
+    hitung_epsg_utm,
+    infer_authid_dari_bounds,
+)
+from geoconnect_ai.core.excel_importer import (
+    deteksi_peran_dari_teks,
+    tebak_crs_dari_koordinat,
+)
 from geoconnect_ai.core.graph_builder import (
     kunci_node,
     DisjointSet,
     bangun_graf,
     cari_connected_components,
     tandai_komponen_aktif,
+)
+from geoconnect_ai.core.sltr_berantai import (
+    _normalisasi_kode_tiang,
+    deteksi_kolom_pln,
 )
 
 
@@ -22,7 +34,7 @@ class TestConfig(unittest.TestCase):
 
     def test_toleransi_default(self):
         cfg = ToleransiConfig()
-        self.assertEqual(cfg.jtr_gardu_m, 10.0)
+        self.assertEqual(cfg.jtr_gardu_m, 50.0)
         self.assertEqual(cfg.dangling_m, 8.0)
         self.assertEqual(cfg.app_cover_m, 0.5)
         self.assertEqual(cfg.app_usulan_maks_m, 50.0)
@@ -31,7 +43,7 @@ class TestConfig(unittest.TestCase):
     def test_pipeline_config_instansiasi(self):
         pcfg = PipelineConfig()
         self.assertTrue(pcfg.proses_snapping)
-        self.assertTrue(pcfg.proses_dangling)
+        self.assertFalse(pcfg.proses_dangling)
         self.assertTrue(pcfg.proses_anomali_app)
         self.assertTrue(pcfg.proses_styling)
         self.assertTrue(pcfg.proses_layer_group)
@@ -168,6 +180,35 @@ class TestUnionFindDanGraf(unittest.TestCase):
         aktif_comp_ids, aktif_segmen_ids = tandai_komponen_aktif(graf, komponen)
         self.assertEqual(len(aktif_comp_ids), 0)
         self.assertEqual(len(aktif_segmen_ids), 0)
+
+
+class TestAdaptivitasLintasWilayah(unittest.TestCase):
+    """Pengujian inferensi CRS, ketahanan outlier, dan deteksi variasi skema antar wilayah."""
+
+    def test_infer_authid_dan_ketahanan_outlier_koordinat(self):
+        self.assertEqual(infer_authid_dari_bounds(116.1, 116.9, -1.9, -1.1), "EPSG:4326")
+        self.assertEqual(infer_authid_dari_bounds(12878206.0, 13052403.0, -268204.0, -89090.0), "EPSG:3857")
+        self.assertEqual(infer_authid_dari_bounds(500100.0, 520000.0, 9870000.0, 9890000.0), "EPSG:32750")
+
+        # 4 titik WGS84 + 1 outlier besar + titik (0, 0) harus tetap mendeteksi EPSG:4326 via median
+        pts = [(0.0, 0.0), (116.2, -1.8), (116.3, -1.9), (116.4, -1.7), (12934000.0, -209000.0)]
+        self.assertEqual(tebak_crs_dari_koordinat(pts), "EPSG:4326")
+
+    def test_normalisasi_tiang_dan_skema_korporat_lintas_wilayah(self):
+        self.assertEqual(_normalisasi_kode_tiang("SUTR_GD SBJ0045_C_C004"), "C004")
+        self.assertEqual(_normalisasi_kode_tiang("TIANGTR_GD RDS0323_C012L001"), "C012L001")
+        self.assertEqual(_normalisasi_kode_tiang("GRT.02 T0109R01L15"), "T0109R01L15")
+
+        pemetaan_mas8 = deteksi_kolom_pln([
+            "assetgroup", "assettype", "assetnum", "tujdnumber", "ssotnumber",
+            "location", "description", "parent_location",
+        ])
+        self.assertEqual(pemetaan_mas8["id_app"], "assetnum")
+        self.assertEqual(pemetaan_mas8["gardu"], "parent_location")
+
+        self.assertEqual(deteksi_peran_dari_teks("SR_SumberJTR_BPS"), "SLTR")
+        self.assertEqual(deteksi_peran_dari_teks("LV_CABLE"), "JTR")
+        self.assertEqual(deteksi_peran_dari_teks("GARDU_DISTRIBUSI"), "GARDU")
 
 
 if __name__ == "__main__":

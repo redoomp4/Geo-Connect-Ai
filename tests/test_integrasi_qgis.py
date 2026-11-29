@@ -21,8 +21,10 @@ from qgis.core import (
     QgsGeometry,
     QgsPointXY,
     QgsProject,
+    QgsRectangle,
     QgsSpatialIndex,
     QgsVectorLayer,
+    QgsWkbTypes,
 )
 from qgis.PyQt.QtCore import QVariant
 
@@ -38,10 +40,13 @@ from geoconnect_ai.core.snapping import auto_snap_jtr_ke_gardu
 from geoconnect_ai.core.styler import (
     terapkan_style_app_anomali,
     terapkan_style_dangling,
+    terapkan_style_gardu,
     terapkan_style_jtr_snapping,
     terapkan_style_sltr_usulan,
+    terapkan_style_tiang,
 )
 from geoconnect_ai.core.usulan import buat_sltr_usulan
+from geoconnect_ai.core.validator import validasi_data
 from geoconnect_ai.ui.dialog import GeoConnectAIDialog
 
 
@@ -140,6 +145,272 @@ class TestSnapping(unittest.TestCase):
         self.assertEqual(jtr_jauh.geometry().asWkt(), wkt_asli_2)
         self.assertEqual(jtr_batas.geometry().asWkt(), wkt_asli_3)
 
+    def test_gardu_sebelah_lintasan_membuat_garis_baru(self):
+        """Gardu di samping tengah segmen JTR yang kosong wajib membuat jalur baru presisi."""
+        gardu = [buat_fitur_titik(1, 50.0, 2.0, "GD SBJ0165")]
+        jtr_lewat = buat_fitur_garis(1, [(0.0, 0.0), (100.0, 0.0)], "SUTR GD SBJ0165")
+
+        hasil = auto_snap_jtr_ke_gardu(
+            [jtr_lewat],
+            gardu,
+            toleransi_m=25.0,
+            field_id_jtr="ID",
+            field_id_gardu="ID",
+            crs=self.crs,
+        )
+
+        self.assertEqual(hasil.jumlah_snapped, 1)
+        fitur = hasil.fitur_hasil
+        metode = {f["METODE"] for f in fitur}
+        self.assertIn("GARIS_BARU_GARDU", metode)
+
+        f_baru = next(f for f in fitur if f["METODE"] == "GARIS_BARU_GARDU")
+        pts_baru = f_baru.geometry().asPolyline()
+        self.assertAlmostEqual(pts_baru[0].x(), 50.0, places=3)
+        self.assertAlmostEqual(pts_baru[0].y(), 2.0, places=3)
+        self.assertAlmostEqual(pts_baru[-1].x(), 50.0, places=3)
+        self.assertAlmostEqual(pts_baru[-1].y(), 0.0, places=3)
+
+        # JTR utama harus mendapat vertex T-junction di (50, 0) agar graf terhubung
+        f_utama = next(f for f in fitur if f["ID_JTR"] == "SUTR GD SBJ0165")
+        pts_utama = f_utama.geometry().asPolyline()
+        self.assertTrue(
+            any(abs(p.x() - 50.0) < 1e-3 and abs(p.y() - 0.0) < 1e-3 for p in pts_utama)
+        )
+
+    def test_banyak_jtr_titik_tumpu_langsung_ke_gardu(self):
+        """Beberapa JTR yang berkumpul di satu titik tumpu ditarik langsung ke Gardu."""
+        gardu = [buat_fitur_titik(1, 0.0, 0.0, "GD BRG0157")]
+        jtr_a = buat_fitur_garis(1, [(-5.0, -3.0), (-80.0, 40.0)], "JTR_A")
+        jtr_b = buat_fitur_garis(2, [(-5.0, -3.0), (60.0, 50.0)], "JTR_B")
+        titik_jangkar = [QgsPointXY(-5.0, -3.0)]
+
+        hasil = auto_snap_jtr_ke_gardu(
+            [jtr_a, jtr_b],
+            gardu,
+            toleransi_m=25.0,
+            field_id_jtr="ID",
+            field_id_gardu="ID",
+            crs=self.crs,
+            titik_jangkar=titik_jangkar,
+        )
+
+        self.assertEqual(hasil.jumlah_snapped, 2)
+        f_a = next(f for f in hasil.fitur_hasil if f["ID_JTR"] == "JTR_A" and f["METODE"] == "GESER")
+        f_b = next(f for f in hasil.fitur_hasil if f["ID_JTR"] == "JTR_B" and f["METODE"] == "GESER")
+        for f_trunk in (f_a, f_b):
+            pts = f_trunk.geometry().asPolyline()
+            self.assertAlmostEqual(pts[0].x(), 0.0, places=3)
+            self.assertAlmostEqual(pts[0].y(), 0.0, places=3)
+            # Tidak boleh mampir dulu ke (-5, -3)
+            self.assertEqual(len(pts), 2)
+
+        # Hanya 1 penghubung SAMBUNG_TIANG untuk mempertahankan jangkar (-5, -3)
+        tap_tiang = [f for f in hasil.fitur_hasil if f["METODE"] == "SAMBUNG_TIANG"]
+        self.assertEqual(len(tap_tiang), 1)
+
+    def test_snapping_jarak_15m_dengan_default_25m(self):
+        """JTR sejauh 15.6 m (pola SBJ0056) langsung tersambung ke Gardu dengan default 25 m."""
+        gardu = [buat_fitur_titik(1, 0.0, 0.0, "GD SBJ0056")]
+        jtr = buat_fitur_garis(1, [(3.3, -15.2), (80.0, -60.0)], "SUTR_SBJ0056_B")
+
+        hasil = auto_snap_jtr_ke_gardu(
+            [jtr],
+            gardu,
+            field_id_jtr="ID",
+            field_id_gardu="ID",
+            crs=self.crs,
+        )
+
+        self.assertEqual(hasil.jumlah_snapped, 1)
+        pts = hasil.fitur_hasil[0].geometry().asPolyline()
+        self.assertAlmostEqual(pts[0].x(), 0.0, places=3)
+        self.assertAlmostEqual(pts[0].y(), 0.0, places=3)
+
+    def test_jtr_pendek_tidak_kolaps_panjang_nol(self):
+        """Segmen JTR pendek dalam toleransi tidak boleh menarik kedua ujung ke Gardu yang sama."""
+        gardu = [buat_fitur_titik(1, 0.0, 0.0, "GD SBJ0050")]
+        jtr_pendek = buat_fitur_garis(1, [(5.0, 0.0), (22.0, 0.0)], "SUTR_GD SBJ0050_SHORT")
+
+        hasil = auto_snap_jtr_ke_gardu(
+            [jtr_pendek],
+            gardu,
+            toleransi_m=50.0,
+            field_id_jtr="ID",
+            field_id_gardu="ID",
+            crs=self.crs,
+        )
+        self.assertEqual(hasil.jumlah_snapped, 1)
+        geom_out = hasil.fitur_hasil[0].geometry()
+        self.assertGreater(geom_out.length(), 20.0)
+        pts = geom_out.asPolyline()
+        self.assertAlmostEqual(pts[0].x(), 0.0, places=3)
+        self.assertAlmostEqual(pts[-1].x(), 22.0, places=3)
+
+    def test_sambung_tiang_tidak_terdeteksi_dangling(self):
+        """Jalur SAMBUNG_TIANG hasil snapping tidak boleh memicu penyambungan dangling ganda."""
+        gardu = [buat_fitur_titik(1, 0.0, 0.0, "GD TEST01")]
+        jtr_a = buat_fitur_garis(1, [(4.0, 1.0), (50.0, 40.0)], "JTR_A")
+        jtr_b = buat_fitur_garis(2, [(4.0, 1.0), (60.0, -30.0)], "JTR_B")
+        titik_jangkar = [QgsPointXY(4.0, 1.0)]
+
+        snap_res = auto_snap_jtr_ke_gardu(
+            [jtr_a, jtr_b],
+            gardu,
+            toleransi_m=50.0,
+            field_id_jtr="ID",
+            field_id_gardu="ID",
+            crs=self.crs,
+            titik_jangkar=titik_jangkar,
+        )
+        dangling_list = deteksi_dangling(
+            snap_res.fitur_hasil,
+            gardu,
+            epsilon_m=0.05,
+            field_id_jtr="ID",
+            field_id_gardu="ID",
+        )
+        self.assertFalse(
+            any(abs(d["pt"].x() - 4.0) < 0.01 and abs(d["pt"].y() - 1.0) < 0.01 for d in dangling_list)
+        )
+
+    def test_anti_dua_garis_vshape_dan_lanjut_setelah_gardu(self):
+        """Ujung JTR pada lintasan jalan tidak boleh ditarik membentuk V-shape atau terpotong di Gardu."""
+        gardu = [buat_fitur_titik(1, 50.0, 5.0, "GD MULAWARMAN")]
+        # Lintasan utama menerus sepanjang jalan: y=0 dari x=0..100
+        jtr_lintasan = buat_fitur_garis(1, [(0.0, 0.0), (50.0, 0.0), (100.0, 0.0)], "JTR_JALAN")
+        # Segmen cabang yang berakhir tepat di tiang (50, 0) di samping Gardu
+        jtr_berhenti = buat_fitur_garis(2, [(0.0, 0.0), (50.0, 0.0)], "JTR_CABANG")
+
+        hasil = auto_snap_jtr_ke_gardu(
+            [jtr_lintasan, jtr_berhenti],
+            gardu,
+            toleransi_m=50.0,
+            field_id_jtr="ID",
+            field_id_gardu="ID",
+            crs=self.crs,
+        )
+        # Hanya 1 jalur tap pendek tegak lurus (50, 5) -> (50, 0), tidak menarik (0,0)->(50,5) membentuk V!
+        f_baru = [f for f in hasil.fitur_hasil if f["METODE"] == "GARIS_BARU_GARDU"]
+        self.assertEqual(len(f_baru), 1)
+        self.assertAlmostEqual(f_baru[0].geometry().length(), 5.0, places=2)
+        for f_out in hasil.fitur_hasil:
+            if f_out["ID_JTR"] == "JTR_CABANG":
+                pts = f_out.geometry().asPolyline()
+                self.assertAlmostEqual(pts[-1].x(), 50.0, places=2)
+                self.assertAlmostEqual(pts[-1].y(), 0.0, places=2)
+
+    def test_sambung_komponen_jauh_jtr_ke_gardu(self):
+        """Komponen JTR/Gardu berjarak > 50m (mis. 95m) harus tersambung otomatis di pipeline."""
+        lyr_g = QgsVectorLayer("Point?crs=EPSG:32750", "G_JAUH", "memory")
+        pr_g = lyr_g.dataProvider()
+        pr_g.addAttributes([QgsField("ID", QVariant.String, len=40)])
+        lyr_g.updateFields()
+        pr_g.addFeatures([buat_fitur_titik(1, 520000.0, 9880000.0, "GD SBK128")])
+
+        # JTR berada 95m dari Gardu (> default 50m)
+        lyr_j = QgsVectorLayer("LineString?crs=EPSG:32750", "J_JAUH", "memory")
+        pr_j = lyr_j.dataProvider()
+        pr_j.addAttributes([QgsField("ID", QVariant.String, len=40)])
+        lyr_j.updateFields()
+        pr_j.addFeatures([
+            buat_fitur_garis(1, [(520095.0, 9880000.0), (520140.0, 9880000.0)], "SUTR SBK128_A")
+        ])
+
+        lyr_a = QgsVectorLayer("Point?crs=EPSG:32750", "A_JAUH", "memory")
+        pr_a = lyr_a.dataProvider()
+        pr_a.addAttributes([QgsField("ID", QVariant.String, len=40)])
+        lyr_a.updateFields()
+        pr_a.addFeatures([buat_fitur_titik(1, 520110.0, 9880010.0, "APP-JAUH-1")])
+
+        hasil = jalankan_pipeline(PipelineConfig(
+            layer_gardu=lyr_g,
+            layer_jtr=lyr_j,
+            layer_app=lyr_a,
+            field_id_gardu="ID",
+            field_id_jtr="ID",
+            field_id_app="ID",
+            sltr_berantai=True,
+            proses_layer_group=False,
+        ))
+        self.assertTrue(hasil.sukses, hasil.pesan_error)
+        self.assertGreaterEqual(hasil.ringkasan["jtr_snapped"], 1)
+        geom_union = QgsGeometry.unaryUnion([f.geometry() for f in hasil.layer_jtr_snapped.getFeatures()])
+        pt_g = QgsGeometry.fromPointXY(QgsPointXY(520000.0, 9880000.0))
+        self.assertLess(geom_union.distance(pt_g), 0.1)
+        self.assertEqual(hasil.ringkasan["app_tersambung_final"], 1)
+        statuses = [f["STATUS"] for f in hasil.layer_app_anomali.getFeatures()]
+        self.assertEqual(statuses, ["ADA"])
+
+    def test_crosscheck_jtr_ke_jtr_dan_gardu_beda_skema_data(self):
+        """Cross-check kode Gardu lintas skema (description_GARDU <-> ssotnumber) menyambung JTR-JTR & Gardu-JTR melewati Tiang."""
+        lyr_g = QgsVectorLayer("Point?crs=EPSG:32750", "GARDU_BEDA", "memory")
+        pr_g = lyr_g.dataProvider()
+        pr_g.addAttributes([QgsField("description_GARDU", QVariant.String, len=40)])
+        lyr_g.updateFields()
+        fg = QgsFeature(lyr_g.fields())
+        fg.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(520000.0, 9880000.0)))
+        fg.setAttributes(["GD BPP0205"])
+        pr_g.addFeatures([fg])
+
+        lyr_t = QgsVectorLayer("Point?crs=EPSG:32750", "TIANG_BEDA", "memory")
+        pr_t = lyr_t.dataProvider()
+        pr_t.addAttributes([QgsField("NO_TIANG", QVariant.String, len=40)])
+        lyr_t.updateFields()
+        ft = QgsFeature(lyr_t.fields())
+        ft.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(520090.0, 9880002.0)))
+        ft.setAttributes(["T-BPP0205-01"])
+        pr_t.addFeatures([ft])
+
+        # Dua segmen JTR terputus 70m & berjarak 180m dari Gardu, memakai skema kolom ssotnumber
+        lyr_j = QgsVectorLayer("LineString?crs=EPSG:32750", "JTR_BEDA", "memory")
+        pr_j = lyr_j.dataProvider()
+        pr_j.addAttributes([
+            QgsField("ID", QVariant.String, len=40),
+            QgsField("ssotnumber", QVariant.String, len=40),
+        ])
+        lyr_j.updateFields()
+        fj1 = QgsFeature(lyr_j.fields())
+        fj1.setGeometry(QgsGeometry.fromPolylineXY([
+            QgsPointXY(520180.0, 9880000.0),
+            QgsPointXY(520220.0, 9880000.0),
+        ]))
+        fj1.setAttributes(["SEG-1", "GD BPP0205"])
+        fj2 = QgsFeature(lyr_j.fields())
+        fj2.setGeometry(QgsGeometry.fromPolylineXY([
+            QgsPointXY(520290.0, 9880000.0),
+            QgsPointXY(520340.0, 9880000.0),
+        ]))
+        fj2.setAttributes(["SEG-2", "GD BPP0205"])
+        pr_j.addFeatures([fj1, fj2])
+
+        lyr_a = QgsVectorLayer("Point?crs=EPSG:32750", "APP_BEDA", "memory")
+        pr_a = lyr_a.dataProvider()
+        pr_a.addAttributes([QgsField("IDPELANGGAN", QVariant.String, len=40)])
+        lyr_a.updateFields()
+        fa = QgsFeature(lyr_a.fields())
+        fa.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(520310.0, 9880012.0)))
+        fa.setAttributes(["232100009999"])
+        pr_a.addFeatures([fa])
+
+        hasil = jalankan_pipeline(PipelineConfig(
+            layer_gardu=lyr_g,
+            layer_jtr=lyr_j,
+            layer_tiang=lyr_t,
+            layer_app=lyr_a,
+            field_id_app="IDPELANGGAN",
+            sltr_berantai=True,
+            proses_layer_group=False,
+        ))
+        self.assertTrue(hasil.sukses, hasil.pesan_error)
+        metodes = [f["METODE"] for f in hasil.layer_jtr_snapped.getFeatures()]
+        self.assertIn("SAMBUNG_JTR_KODE", metodes)
+        self.assertIn("GARIS_JAUH_GARDU", metodes)
+        geom_union = QgsGeometry.unaryUnion([f.geometry() for f in hasil.layer_jtr_snapped.getFeatures()])
+        self.assertLess(geom_union.distance(QgsGeometry.fromPointXY(QgsPointXY(520000.0, 9880000.0))), 0.1)
+        self.assertLess(geom_union.distance(QgsGeometry.fromPointXY(QgsPointXY(520090.0, 9880002.0))), 0.1)
+        self.assertEqual(hasil.ringkasan["app_tersambung_final"], 1)
+
 
 class TestDangling(unittest.TestCase):
     """Pengujian deteksi dan penyambungan garis dangling (dangling.py)."""
@@ -233,14 +504,12 @@ class TestStylerDanLayerGroup(unittest.TestCase):
         self.crs = QgsCoordinateReferenceSystem("EPSG:32750")
 
     def test_styling_dan_layer_group(self):
-        lyr_jtr = QgsVectorLayer("LineString?crs=EPSG:32750", "JTR Snapping", "memory")
-        lyr_dangling = QgsVectorLayer("LineString?crs=EPSG:32750", "Penyambungan Dangling", "memory")
+        lyr_jtr = QgsVectorLayer("LineString?crs=EPSG:32750", "JTR Final", "memory")
         lyr_app = QgsVectorLayer("Point?crs=EPSG:32750", "APP Anomali", "memory")
-        lyr_sltr = QgsVectorLayer("LineString?crs=EPSG:32750", "SLTR Usulan", "memory")
+        lyr_sltr = QgsVectorLayer("LineString?crs=EPSG:32750", "SLTR Final", "memory")
 
         self.assertTrue(terapkan_style_app_anomali(lyr_app))
         self.assertTrue(terapkan_style_sltr_usulan(lyr_sltr))
-        self.assertTrue(terapkan_style_dangling(lyr_dangling))
         self.assertTrue(terapkan_style_jtr_snapping(lyr_jtr))
 
         renderer = lyr_app.renderer()
@@ -254,18 +523,17 @@ class TestStylerDanLayerGroup(unittest.TestCase):
 
         project = QgsProject.instance()
         group = kelompokkan_layer(
-            lyr_jtr, lyr_dangling, lyr_app, lyr_sltr, project=project, nama_master="SBJ0045"
+            lyr_jtr, None, lyr_app, lyr_sltr, project=project, nama_master="SBJ0045"
         )
 
         self.assertIsNotNone(group)
         self.assertEqual(group.name(), "SBJ0045_done")
-        self.assertEqual(len(group.children()), 4)
+        self.assertEqual(len(group.children()), 3)
 
         child_layers = [child.layer() for child in group.children()]
         self.assertEqual(child_layers[0].name(), "APP Anomali")
-        self.assertEqual(child_layers[1].name(), "SLTR Usulan")
-        self.assertEqual(child_layers[2].name(), "Penyambungan Dangling")
-        self.assertEqual(child_layers[3].name(), "JTR Snapping")
+        self.assertEqual(child_layers[1].name(), "SLTR Final")
+        self.assertEqual(child_layers[2].name(), "JTR Final")
 
 
 class TestExporterDanReporter(unittest.TestCase):
@@ -561,6 +829,399 @@ class TestDatasetAsliSBJ0045(unittest.TestCase):
         self.assertEqual(dlg.cbo_tiang.currentLayer().name(), "SBJ0045_TIANG")
         dlg.close()
         prj.removeAllMapLayers()
+
+
+class TestTuningDanSimbologiBaru(unittest.TestCase):
+    """Pengujian regresi ketahanan atribut panjang, rekonstruksi koordinat, poligon gardu, dan simbol baru."""
+
+    def test_atribut_panjang_tidak_membuang_fitur_di_memory_layer(self):
+        lyr_g = QgsVectorLayer("Point?crs=EPSG:3857", "G", "memory")
+        fg = QgsFeature(lyr_g.fields())
+        fg.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(12934000.0, -209000.0)))
+        lyr_g.dataProvider().addFeatures([fg])
+
+        # String > 50 char pada JTR (seperti SUTR_GD SBJ0040_A_A001L002L001R002_A001L002L001R002L014)
+        # dan string > 150 char pada APP tidak boleh menggugurkan fitur di QgsMemoryProvider
+        id_jtr_panjang = "SUTR_GD SBJ0040_A_A001L002L001R002_A001L002L001R002L014_EXTRA"
+        url_panjang = "https://example.pln.co.id/foto/" + ("x" * 220)
+
+        lyr_j = QgsVectorLayer("LineString?crs=EPSG:3857", "J", "memory")
+        pr_j = lyr_j.dataProvider()
+        pr_j.addAttributes([QgsField("description", QVariant.String)])
+        lyr_j.updateFields()
+        fj = QgsFeature(lyr_j.fields())
+        fj.setGeometry(QgsGeometry.fromPolylineXY([
+            QgsPointXY(12934000.0, -209000.0),
+            QgsPointXY(12934050.0, -209000.0),
+        ]))
+        fj.setAttributes([id_jtr_panjang])
+        pr_j.addFeatures([fj])
+
+        lyr_a = QgsVectorLayer("Point?crs=EPSG:3857", "A", "memory")
+        pr_a = lyr_a.dataProvider()
+        pr_a.addAttributes([
+            QgsField("IDPELANGGAN", QVariant.String),
+            QgsField("PHOTOS", QVariant.String),
+        ])
+        lyr_a.updateFields()
+        feats_a = []
+        for idx_a in range(1, 51):
+            fa = QgsFeature(lyr_a.fields())
+            fa.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(12934000.0 + idx_a, -209000.0)))
+            fa.setAttributes([f"23210000{idx_a:04d}", url_panjang])
+            feats_a.append(fa)
+        pr_a.addFeatures(feats_a)
+
+        hasil = jalankan_pipeline(PipelineConfig(
+            layer_gardu=lyr_g,
+            layer_jtr=lyr_j,
+            layer_app=lyr_a,
+            field_id_app="IDPELANGGAN",
+            sltr_berantai=True,
+            proses_layer_group=False,
+        ))
+        self.assertTrue(hasil.sukses, hasil.pesan_error)
+        self.assertEqual(hasil.layer_jtr_snapped.featureCount(), 1)
+        self.assertEqual(hasil.layer_app_anomali.featureCount(), 50)
+        self.assertEqual(hasil.ringkasan["app_ada"], 50)
+
+    def test_rekonstruksi_latlon_dan_gardu_poligon(self):
+        # 1. Gardu poligon (seperti GARDU_DISTRIBUSI MultiPolygon pada skema MAS8)
+        lyr_g_poly = QgsVectorLayer("MultiPolygon?crs=EPSG:3857", "GARDU_DISTRIBUSI", "memory")
+        pr_gp = lyr_g_poly.dataProvider()
+        pr_gp.addAttributes([QgsField("assetnum", QVariant.String)])
+        lyr_g_poly.updateFields()
+        fg = QgsFeature(lyr_g_poly.fields())
+        fg.setGeometry(QgsGeometry.fromWkt(
+            "MULTIPOLYGON (((12934000 -209000, 12934006 -209000, 12934006 -208994, 12934000 -208994, 12934000 -209000)))"
+        ))
+        fg.setAttributes(["GD-MAS8-001"])
+        pr_gp.addFeatures([fg])
+
+        val_g = validasi_data(lyr_g_poly, "GARDU")
+        self.assertEqual(len(val_g.valid), 1)
+        self.assertEqual(len(val_g.bermasalah), 0)
+        self.assertEqual(val_g.valid[0].geometry().type(), 0)  # PointGeometry
+
+        # 2. APP tanpa geometri atau di (0, 0) tetapi memiliki atribut LAT & LONG valid
+        lyr_a = QgsVectorLayer("Point?crs=EPSG:3857", "APP_KOSONG_GEOM", "memory")
+        pr_a = lyr_a.dataProvider()
+        pr_a.addAttributes([
+            QgsField("assetnum", QVariant.String),
+            QgsField("LAT", QVariant.Double),
+            QgsField("LONG", QVariant.Double),
+        ])
+        lyr_a.updateFields()
+        fa1 = QgsFeature(lyr_a.fields())
+        fa1.setAttributes(["APP-NO-GEOM", -1.87185, 116.12165])
+        fa2 = QgsFeature(lyr_a.fields())
+        fa2.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(0.0, 0.0)))
+        fa2.setAttributes(["APP-ZERO-GEOM", -1.87200, 116.12200])
+        pr_a.addFeatures([fa1, fa2])
+
+        val_a = validasi_data(lyr_a, "APP")
+        self.assertEqual(len(val_a.valid), 2)
+        self.assertEqual(len(val_a.bermasalah), 0)
+        for ft in val_a.valid:
+            pt = ft.geometry().asPoint()
+            self.assertGreater(pt.x(), 12000000.0)
+            self.assertLess(pt.y(), -100000.0)
+
+    def test_simbologi_tiang_gardu_sltr_dan_jtr_sesuai_evaluasi(self):
+        lyr_t = QgsVectorLayer("Point?crs=EPSG:3857", "Tiang TR", "memory")
+        lyr_g = QgsVectorLayer("Point?crs=EPSG:3857", "Gardu Distribusi", "memory")
+        lyr_s = QgsVectorLayer("LineString?crs=EPSG:3857", "SLTR Berantai Usulan", "memory")
+        lyr_s.dataProvider().addAttributes([QgsField("STATUS", QVariant.String)])
+        lyr_s.updateFields()
+        lyr_j = QgsVectorLayer("LineString?crs=EPSG:3857", "JTR Snapping", "memory")
+        lyr_j.dataProvider().addAttributes([QgsField("STATUS", QVariant.String)])
+        lyr_j.updateFields()
+
+        self.assertTrue(terapkan_style_tiang(lyr_t))
+        self.assertTrue(terapkan_style_gardu(lyr_g))
+        self.assertTrue(terapkan_style_sltr_usulan(lyr_s))
+        self.assertTrue(terapkan_style_jtr_snapping(lyr_j))
+
+        # Tiang: titik hitam sederhana ringan tanpa halo putih
+        sym_t = lyr_t.renderer().symbol()
+        self.assertEqual(sym_t.color().name().lower(), "#111827")
+        self.assertLessEqual(sym_t.size(), 2.0)
+
+        # Gardu: Segitiga Kerucut biru
+        from qgis.core import Qgis
+        sym_g = lyr_g.renderer().symbol()
+        self.assertEqual(sym_g.color().name().lower(), "#1d4ed8")
+        sl_g = sym_g.symbolLayer(0)
+        self.assertEqual(sl_g.shape(), Qgis.MarkerShape.Triangle)
+
+        # SLTR Final: 1 simbol tunggal warna gelap (#14532d)
+        from qgis.core import QgsSingleSymbolRenderer
+        self.assertIsInstance(lyr_s.renderer(), QgsSingleSymbolRenderer)
+        self.assertEqual(lyr_s.renderer().symbol().color().name().lower(), "#14532d")
+
+        # JTR Final: 1 simbol tunggal warna terang mencolok (#00b8ff)
+        self.assertIsInstance(lyr_j.renderer(), QgsSingleSymbolRenderer)
+        self.assertEqual(lyr_j.renderer().symbol().color().name().lower(), "#00b8ff")
+
+    def test_dua_layer_garis_sltr_dan_jtr_final_tersambung(self):
+        """SLTR Final dan JTR Final tampil sebagai 2 layer 1-simbol yang tersambung rapat & menutup celah JTR."""
+        prj = QgsProject.instance()
+        prj.removeAllMapLayers()
+        try:
+            lyr_g = QgsVectorLayer("Point?crs=EPSG:32750", "UNIFIED_GARDU", "memory")
+            fg = QgsFeature(lyr_g.fields())
+            fg.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(520000.0, 9880000.0)))
+            lyr_g.dataProvider().addFeatures([fg])
+
+            # JTR-1 (tersambung gardu) dan JTR-2 terpisah celah tipis 1.8m (seperti screenshot user)
+            lyr_j = QgsVectorLayer("LineString?crs=EPSG:32750", "UNIFIED_JTR", "memory")
+            fj1 = QgsFeature(lyr_j.fields())
+            fj1.setGeometry(QgsGeometry.fromPolylineXY([
+                QgsPointXY(520005.0, 9880000.0),
+                QgsPointXY(520060.0, 9880000.0),
+            ]))
+            fj2 = QgsFeature(lyr_j.fields())
+            fj2.setGeometry(QgsGeometry.fromPolylineXY([
+                QgsPointXY(520058.0, 9880001.8),
+                QgsPointXY(520100.0, 9880001.8),
+            ]))
+            lyr_j.dataProvider().addFeatures([fj1, fj2])
+
+            # SLTR asli berada 0.4 m di atas tengah JTR dan berakhir di APP-1
+            lyr_s = QgsVectorLayer("LineString?crs=EPSG:32750", "UNIFIED_SLTR", "memory")
+            fs = QgsFeature(lyr_s.fields())
+            fs.setGeometry(QgsGeometry.fromPolylineXY([
+                QgsPointXY(520030.0, 9880000.4),
+                QgsPointXY(520030.0, 9880015.0),
+            ]))
+            lyr_s.dataProvider().addFeatures([fs])
+
+            lyr_a = QgsVectorLayer("Point?crs=EPSG:32750", "UNIFIED_APP", "memory")
+            fa1 = QgsFeature(lyr_a.fields())
+            fa1.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(520030.0, 9880015.0)))
+            fa2 = QgsFeature(lyr_a.fields())
+            fa2.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(520040.0, 9880025.0)))
+            lyr_a.dataProvider().addFeatures([fa1, fa2])
+
+            hasil = jalankan_pipeline(PipelineConfig(
+                layer_gardu=lyr_g,
+                layer_jtr=lyr_j,
+                layer_sltr=lyr_s,
+                layer_app=lyr_a,
+                sltr_berantai=True,
+                proses_styling=True,
+                proses_layer_group=True,
+            ))
+            self.assertTrue(hasil.sukses, hasil.pesan_error)
+            self.assertIsNone(hasil.layer_dangling)
+            self.assertIsNotNone(hasil.layer_jtr_snapped)
+            self.assertIsNotNone(hasil.layer_sltr_usulan)
+            self.assertEqual(hasil.layer_jtr_snapped.name(), "JTR Final")
+            self.assertEqual(hasil.layer_sltr_usulan.name(), "SLTR Final")
+
+            # Pastikan celah 1.8m antar JTR-1 & JTR-2 otomatis menutup (jarak 0.000m!)
+            feats_jtr = list(hasil.layer_jtr_snapped.getFeatures())
+            self.assertEqual(feats_jtr[0].geometry().distance(feats_jtr[1].geometry()), 0.0)
+
+            # Pastikan ujung pangkal SLTR asli ter-snap presisi 0.000 m ke JTR + vertex disisipkan
+            pts_jtr = feats_jtr[0].geometry().asPolyline()
+            self.assertTrue(any(abs(p.x() - 520030.0) < 1e-3 and abs(p.y() - 9880000.0) < 1e-3 for p in pts_jtr))
+            feat_sltr_asli = next(f for f in hasil.layer_sltr_usulan.getFeatures() if f["STATUS"] == "ASLI")
+            pts_sltr = feat_sltr_asli.geometry().asPolyline()
+            self.assertAlmostEqual(pts_sltr[0].y(), 9880000.0, places=3)
+
+            # Pastikan masing-masing memakai SingleSymbolRenderer (bukan 2 sub-layer!)
+            from qgis.core import QgsSingleSymbolRenderer
+            self.assertIsInstance(hasil.layer_jtr_snapped.renderer(), QgsSingleSymbolRenderer)
+            self.assertIsInstance(hasil.layer_sltr_usulan.renderer(), QgsSingleSymbolRenderer)
+
+            # Pastikan layer group menampilkan SLTR Final & JTR Final + layer titik tanpa Dangling
+            grup = prj.layerTreeRoot().findGroup(hasil.nama_grup_hasil)
+            self.assertIsNotNone(grup)
+            nama_layers_grup = [node.layer().name() for node in grup.findLayers() if node.layer() is not None]
+            self.assertIn("SLTR Final", nama_layers_grup)
+            self.assertIn("JTR Final", nama_layers_grup)
+            self.assertIn("APP Anomali", nama_layers_grup)
+            self.assertIn("Gardu Distribusi", nama_layers_grup)
+            self.assertNotIn("Penyambungan Dangling", nama_layers_grup)
+        finally:
+            prj.removeAllMapLayers()
+
+
+class TestKawasanSpasial(unittest.TestCase):
+    """Pengujian kecerdasan kawasan fisik (Gardu + SLTR + APP) untuk kasus SBJ0140 & SBJ0141."""
+
+    GDB_PATH = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "MyProject1.gdb", "MyProject1.gdb")
+    )
+
+    @staticmethod
+    def _buat_layer_sub(src_layer, nama_mem: str, predicate, filter_bb_utm=None):
+        from qgis.core import QgsCoordinateTransform, QgsFeatureRequest
+
+        wkb_str = QgsWkbTypes.displayString(src_layer.wkbType())
+        crs_auth = src_layer.crs().authid() or "EPSG:3857"
+        mem = QgsVectorLayer(f"{wkb_str}?crs={crs_auth}", nama_mem, "memory")
+        pr = mem.dataProvider()
+        new_fields = []
+        idx_map = []
+        for si, sf in enumerate(src_layer.fields()):
+            s_low = sf.name().lower()
+            t_low = (sf.typeName() or "").lower()
+            if s_low == "fid" or any(b in t_low for b in ("binary", "blob", "bytearray")):
+                continue
+            nf = QgsField(sf)
+            if not (nf.isNumeric() if hasattr(nf, "isNumeric") else False) and "date" not in t_low and "time" not in t_low:
+                nf.setLength(0)
+            new_fields.append(nf)
+            idx_map.append(si)
+        pr.addAttributes(new_fields)
+        mem.updateFields()
+
+        iter_feats = None
+        if filter_bb_utm is not None:
+            crs_w = QgsCoordinateReferenceSystem("EPSG:32750")
+            tr_inv = QgsCoordinateTransform(crs_w, src_layer.crs(), QgsProject.instance())
+            bb_src = tr_inv.transformBoundingBox(filter_bb_utm)
+            feats_rect = list(src_layer.getFeatures(QgsFeatureRequest().setFilterRect(bb_src)))
+            if feats_rect:
+                iter_feats = feats_rect
+        if iter_feats is None:
+            iter_feats = src_layer.getFeatures()
+
+        feats = []
+        for f in iter_feats:
+            if not f.geometry() or f.geometry().isNull():
+                continue
+            if predicate(f):
+                nf = QgsFeature(mem.fields())
+                nf.setGeometry(QgsGeometry(f.geometry()))
+                nf.setAttributes([f.attribute(si) for si in idx_map])
+                feats.append(nf)
+        if feats:
+            pr.addFeatures(feats)
+        return mem
+
+    @staticmethod
+    def _pt_utm_ke_layer(x_utm: float, y_utm: float, target_crs):
+        from qgis.core import QgsCoordinateTransform
+
+        geom = QgsGeometry.fromPointXY(QgsPointXY(x_utm, y_utm))
+        crs_w = QgsCoordinateReferenceSystem("EPSG:32750")
+        if target_crs is not None and target_crs.isValid() and target_crs.authid() != "EPSG:32750":
+            tr = QgsCoordinateTransform(crs_w, target_crs, QgsProject.instance())
+            geom.transform(tr)
+        return geom
+
+    def _muat_gdb_layers(self):
+        if not os.path.exists(self.GDB_PATH):
+            self.skipTest("File MyProject1.gdb tidak ditemukan.")
+        return {
+            "g": QgsVectorLayer(f"{self.GDB_PATH}|layername=GARDU_TRAFO_ExportFeatures", "g", "ogr"),
+            "a": QgsVectorLayer(f"{self.GDB_PATH}|layername=APP_ExportFeatures", "a", "ogr"),
+            "s": QgsVectorLayer(f"{self.GDB_PATH}|layername=SLTR_ExportFeatures", "s", "ogr"),
+            "j": QgsVectorLayer(f"{self.GDB_PATH}|layername=JTR_ExportFeatures", "j", "ogr"),
+            "t": QgsVectorLayer(f"{self.GDB_PATH}|layername=TIANG_ExportFeatures", "t", "ogr"),
+        }
+
+    def test_sbj0140_rekonstruksi_jtr_tanpa_master(self):
+        """Saat JTR berlabel SBJ0140 berada 770m di luar kawasan dan tidak ada MASTER, JTR wajib direkonstruksi di kawasan fisik SBJ0140."""
+        from geoconnect_ai.core.snapping import _ekstrak_kumpulan_kode_gardu
+
+        lyrs = self._muat_gdb_layers()
+        prj = QgsProject.instance()
+        prj.removeAllMapLayers()
+        try:
+            bb_sub = QgsRectangle(490000.0, 9879500.0, 494500.0, 9883500.0)
+            pred_140 = lambda f: "SBJ140" in _ekstrak_kumpulan_kode_gardu(f)
+            l_g = self._buat_layer_sub(lyrs["g"], "SBJ0140_GARDU", pred_140, bb_sub)
+            l_a = self._buat_layer_sub(lyrs["a"], "SBJ0140_APP1", pred_140, bb_sub)
+            l_s = self._buat_layer_sub(lyrs["s"], "SBJ0140_SLTR", pred_140, bb_sub)
+            l_j = self._buat_layer_sub(lyrs["j"], "SBJ0140_JTR", pred_140, bb_sub)
+            l_t = self._buat_layer_sub(lyrs["t"], "SBJ0140_TIANG", pred_140, bb_sub)
+
+            hasil = jalankan_pipeline(PipelineConfig(
+                layer_gardu=l_g,
+                layer_jtr=l_j,
+                layer_sltr=l_s,
+                layer_app=l_a,
+                layer_tiang=l_t,
+                crs_kerja_auth_id="EPSG:32750",
+                sltr_berantai=True,
+                proses_layer_group=False,
+            ))
+            self.assertTrue(hasil.sukses, hasil.pesan_error)
+            self.assertEqual(hasil.ringkasan["jtr_luar_kawasan_dibuang"], 2)
+            self.assertGreaterEqual(hasil.ringkasan["jtr_rekonstruksi_kawasan"], 1)
+            self.assertGreaterEqual(hasil.layer_jtr_snapped.featureCount(), 1)
+
+            geom_jtr = QgsGeometry.unaryUnion([f.geometry() for f in hasil.layer_jtr_snapped.getFeatures()])
+            crs_out = hasil.layer_jtr_snapped.crs()
+            pt_gardu = self._pt_utm_ke_layer(492635.43, 9881234.45, crs_out)
+            pt_jtr_nyasar = self._pt_utm_ke_layer(493075.0, 9882089.0, crs_out)
+            self.assertLess(geom_jtr.distance(pt_gardu), 0.1)
+            self.assertGreater(geom_jtr.distance(pt_jtr_nyasar), 250.0)
+            self.assertEqual(hasil.ringkasan["app_tersambung_final"], 137)
+        finally:
+            prj.removeAllMapLayers()
+
+    def test_sbj0140_master_suplai_dan_sbj0141_saring_keluar_kawasan(self):
+        """SBJ0140 otomatis mengambil JTR kawasan dari MASTER, sementara SBJ0141 menyaring JTR berlabel SBJ0141 yang berada di kawasan SBJ0140."""
+        from geoconnect_ai.core.snapping import _ekstrak_kumpulan_kode_gardu
+
+        lyrs = self._muat_gdb_layers()
+        prj = QgsProject.instance()
+        prj.removeAllMapLayers()
+        try:
+            bb_area_utm = QgsRectangle(491000.0, 9880000.0, 494000.0, 9883000.0)
+            l_master_j = self._buat_layer_sub(lyrs["j"], "JTR_ExportFeatures", lambda f: True, bb_area_utm)
+            l_master_t = self._buat_layer_sub(lyrs["t"], "TIANG_ExportFeatures", lambda f: True, bb_area_utm)
+            grp_m = prj.layerTreeRoot().addGroup("MASTER")
+            prj.addMapLayer(l_master_j, False)
+            prj.addMapLayer(l_master_t, False)
+            grp_m.addLayer(l_master_j)
+            grp_m.addLayer(l_master_t)
+
+            # 1. Uji SBJ0140 mengambil JTR fisik kawasan dari MASTER
+            pred_140 = lambda f: "SBJ140" in _ekstrak_kumpulan_kode_gardu(f)
+            hasil_140 = jalankan_pipeline(PipelineConfig(
+                layer_gardu=self._buat_layer_sub(lyrs["g"], "SBJ0140_GARDU", pred_140, bb_area_utm),
+                layer_jtr=self._buat_layer_sub(lyrs["j"], "SBJ0140_JTR", pred_140, bb_area_utm),
+                layer_sltr=self._buat_layer_sub(lyrs["s"], "SBJ0140_SLTR", pred_140, bb_area_utm),
+                layer_app=self._buat_layer_sub(lyrs["a"], "SBJ0140_APP1", pred_140, bb_area_utm),
+                layer_tiang=self._buat_layer_sub(lyrs["t"], "SBJ0140_TIANG", pred_140, bb_area_utm),
+                crs_kerja_auth_id="EPSG:32750",
+                sltr_berantai=True,
+                proses_layer_group=False,
+            ))
+            self.assertTrue(hasil_140.sukses, hasil_140.pesan_error)
+            self.assertEqual(hasil_140.ringkasan["jtr_luar_kawasan_dibuang"], 2)
+            self.assertGreaterEqual(hasil_140.ringkasan["jtr_master_diambil"], 2)
+            geom_140 = QgsGeometry.unaryUnion([f.geometry() for f in hasil_140.layer_jtr_snapped.getFeatures()])
+            pt_140 = self._pt_utm_ke_layer(492635.43, 9881234.45, hasil_140.layer_jtr_snapped.crs())
+            self.assertLess(geom_140.distance(pt_140), 0.1)
+            self.assertEqual(hasil_140.ringkasan["app_tersambung_final"], 137)
+
+            # 2. Uji SBJ0141 menyaring keluar JTR berlabel SBJ0141 yang menyasar ke kawasan SBJ0140
+            pred_141 = lambda f: "SBJ141" in _ekstrak_kumpulan_kode_gardu(f)
+            hasil_141 = jalankan_pipeline(PipelineConfig(
+                layer_gardu=self._buat_layer_sub(lyrs["g"], "SBJ0141_GARDU", pred_141, bb_area_utm),
+                layer_jtr=self._buat_layer_sub(lyrs["j"], "SBJ0141_JTR", pred_141, bb_area_utm),
+                layer_sltr=self._buat_layer_sub(lyrs["s"], "SBJ0141_SLTR", pred_141, bb_area_utm),
+                layer_app=self._buat_layer_sub(lyrs["a"], "SBJ0141_APP1", pred_141, bb_area_utm),
+                layer_tiang=self._buat_layer_sub(lyrs["t"], "SBJ0141_TIANG", pred_141, bb_area_utm),
+                crs_kerja_auth_id="EPSG:32750",
+                sltr_berantai=True,
+                proses_layer_group=False,
+            ))
+            self.assertTrue(hasil_141.sukses, hasil_141.pesan_error)
+            self.assertGreaterEqual(hasil_141.ringkasan["jtr_luar_kawasan_dibuang"], 2)
+            geom_141 = QgsGeometry.unaryUnion([f.geometry() for f in hasil_141.layer_jtr_snapped.getFeatures()])
+            crs_141 = hasil_141.layer_jtr_snapped.crs()
+            self.assertLess(geom_141.distance(self._pt_utm_ke_layer(492299.66, 9881020.05, crs_141)), 0.1)
+            self.assertGreater(geom_141.distance(self._pt_utm_ke_layer(492850.0, 9881200.0, crs_141)), 50.0)
+        finally:
+            prj.removeAllMapLayers()
 
 
 if __name__ == "__main__":
