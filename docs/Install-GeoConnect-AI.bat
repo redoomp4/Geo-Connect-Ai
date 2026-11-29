@@ -58,9 +58,6 @@ echo [INFO] Menyiapkan paket plugin GeoConnect-AI...
 
 set "SCRIPT_DIR=%~dp0"
 set "ZIP_PATH=%SCRIPT_DIR%geoconnect_ai.zip"
-set "PLUGIN_DIR=%APPDATA%\QGIS\QGIS3\profiles\default\python\plugins"
-set "INI_DIR=%APPDATA%\QGIS\QGIS3\profiles\default\QGIS"
-set "INI_PATH=%INI_DIR%\QGIS3.ini"
 
 :: Jika geoconnect_ai.zip tidak ada di folder yang sama, unduh dari URL repositori jika diisi
 if not exist "%ZIP_PATH%" (
@@ -75,39 +72,44 @@ if not exist "%ZIP_PATH%" (
     )
 )
 
-if not exist "%PLUGIN_DIR%" mkdir "%PLUGIN_DIR%"
-if exist "%PLUGIN_DIR%\geoconnect_ai" rmdir /s /q "%PLUGIN_DIR%\geoconnect_ai"
+for %%V in (QGIS3 QGIS4) do (
+    set "PLUGIN_DIR=%APPDATA%\QGIS\%%V\profiles\default\python\plugins"
+    set "INI_DIR=%APPDATA%\QGIS\%%V\profiles\default\QGIS"
+    set "INI_PATH=!INI_DIR!\%%V.ini"
 
-echo [INFO] Mengekstrak plugin ke "%PLUGIN_DIR%"...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -Path '%ZIP_PATH%' -DestinationPath '%PLUGIN_DIR%' -Force"
-if errorlevel 1 (
-    echo [GAGAL] Gagal mengekstrak geoconnect_ai.zip.
-    pause
-    exit /b 1
+    if not exist "!PLUGIN_DIR!" mkdir "!PLUGIN_DIR!"
+    if exist "!PLUGIN_DIR!\geoconnect_ai" rmdir /s /q "!PLUGIN_DIR!\geoconnect_ai"
+
+    echo [INFO] Mengekstrak plugin ke "!PLUGIN_DIR!"...
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -Path '%ZIP_PATH%' -DestinationPath '!PLUGIN_DIR!' -Force"
+    if errorlevel 1 (
+        echo [GAGAL] Gagal mengekstrak geoconnect_ai.zip ke %%V.
+        pause
+        exit /b 1
+    )
+
+    if not exist "!INI_DIR!" mkdir "!INI_DIR!"
+    echo [INFO] Mengaktifkan GeoConnect-AI di !INI_PATH!...
+    powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+      "$ini = '!INI_PATH!'; " ^
+      "if (-not (Test-Path $ini)) { Set-Content -Path $ini -Value \"[PythonPlugins]`ngeoconnect_ai=true\" -Encoding UTF8; exit 0 } " ^
+      "$lines = Get-Content -Path $ini -Encoding UTF8; " ^
+      "$out = New-Object System.Collections.Generic.List[string]; " ^
+      "$inSec = $false; $foundSec = $false; $updated = $false; " ^
+      "foreach ($l in $lines) { " ^
+      "  if ($l -match '^\[(.+)\]$') { " ^
+      "    if ($inSec -and -not $updated) { $out.Add('geoconnect_ai=true'); $updated = $true } " ^
+      "    $inSec = ($matches[1] -eq 'PythonPlugins'); " ^
+      "    if ($inSec) { $foundSec = $true } " ^
+      "  } elseif ($inSec -and $l -match '^geoconnect_ai=') { " ^
+      "    $l = 'geoconnect_ai=true'; $updated = $true " ^
+      "  } " ^
+      "  $out.Add($l) " ^
+      "} " ^
+      "if ($inSec -and -not $updated) { $out.Add('geoconnect_ai=true'); $updated = $true } " ^
+      "if (-not $foundSec) { $out.Add(''); $out.Add('[PythonPlugins]'); $out.Add('geoconnect_ai=true') } " ^
+      "Set-Content -Path $ini -Value $out -Encoding UTF8"
 )
-
-:: 4. Aktifkan plugin GeoConnect-AI otomatis di QGIS3.ini
-if not exist "%INI_DIR%" mkdir "%INI_DIR%"
-echo [INFO] Mengaktifkan GeoConnect-AI di konfigurasi QGIS...
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$ini = '%INI_PATH%'; " ^
-  "if (-not (Test-Path $ini)) { Set-Content -Path $ini -Value \"[PythonPlugins]`ngeoconnect_ai=true\" -Encoding UTF8; exit 0 } " ^
-  "$lines = Get-Content -Path $ini -Encoding UTF8; " ^
-  "$out = New-Object System.Collections.Generic.List[string]; " ^
-  "$inSec = $false; $foundSec = $false; $updated = $false; " ^
-  "foreach ($l in $lines) { " ^
-  "  if ($l -match '^\[(.+)\]$') { " ^
-  "    if ($inSec -and -not $updated) { $out.Add('geoconnect_ai=true'); $updated = $true } " ^
-  "    $inSec = ($matches[1] -eq 'PythonPlugins'); " ^
-  "    if ($inSec) { $foundSec = $true } " ^
-  "  } elseif ($inSec -and $l -match '^geoconnect_ai=') { " ^
-  "    $l = 'geoconnect_ai=true'; $updated = $true " ^
-  "  } " ^
-  "  $out.Add($l) " ^
-  "} " ^
-  "if ($inSec -and -not $updated) { $out.Add('geoconnect_ai=true'); $updated = $true } " ^
-  "if (-not $foundSec) { $out.Add(''); $out.Add('[PythonPlugins]'); $out.Add('geoconnect_ai=true') } " ^
-  "Set-Content -Path $ini -Value $out -Encoding UTF8"
 
 echo [OK] GeoConnect-AI berhasil terpasang dan diaktifkan!
 echo.
