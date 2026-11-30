@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>GeoConnect-AI v0.5.0 | Plugin Topologi JTR, SLTR, dan APP di QGIS</title>
-  <meta name="description" content="Unduh GeoConnect-AI v0.5.0 (GPL-2.0): plugin QGIS untuk merapikan sambungan JTR ke Gardu, kawasan gardu, APP hijau, dan jalur SLTR dalam sekali klik.">
+  <meta name="description" content="Unduh GeoConnect-AI v0.5.0 (GPL-2.0): plugin QGIS untuk merapikan sambungan JTR ke Gardu, kawasan gardu, APP hijau, dan jalur SLTR di Windows, Linux, dan macOS.">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,8 +35,8 @@
       --info-border: #c5d3ff;
       --font-sans: "Host Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --font-mono: "Cascadia Code", Consolas, "Liberation Mono", monospace;
-      --container-max: 1200px;
-      --page-margin: 24px;
+      --container-max: 1040px;
+      --page-margin: clamp(24px, 5vw, 48px);
       --radius-surface: 8px;
       --radius-control: 9999px;
       --radius-tag: 4px;
@@ -341,7 +341,7 @@
       border-color: var(--inverse-text);
     }
 
-    /* Section & Type */
+    /* Section & Typography */
     .band {
       padding-top: var(--band-top);
       padding-bottom: var(--band-bottom);
@@ -389,12 +389,13 @@
       font-size: 1.0625rem;
       line-height: 1.6;
       color: var(--text-secondary);
-      max-width: 50ch;
+      max-width: 48ch;
     }
 
     .section-header {
       max-width: 56ch;
-      margin-bottom: 36px;
+      margin: 0 auto 36px;
+      text-align: center;
     }
 
     .section-index {
@@ -411,7 +412,7 @@
     .hero-grid {
       display: grid;
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-      gap: 44px;
+      gap: 40px;
       align-items: center;
     }
 
@@ -485,7 +486,7 @@
       white-space: nowrap;
     }
 
-    /* Fitur */
+    /* Features */
     .feature-rows {
       display: flex;
       flex-direction: column;
@@ -510,7 +511,7 @@
     .feature-copy p {
       margin: 10px 0 0;
       color: var(--text-secondary);
-      max-width: 50ch;
+      max-width: 48ch;
     }
 
     .feature-points {
@@ -546,10 +547,10 @@
       padding: 18px;
     }
 
-    /* Alur */
+    /* Process */
     .process-list {
       list-style: none;
-      margin: 0;
+      margin: 0 auto;
       padding: 0;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -592,15 +593,10 @@
       color: var(--text-secondary);
     }
 
-    /* Spesifikasi & Cek */
-    .evidence-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-      gap: 28px;
-      align-items: start;
-    }
-
+    /* Centered Specifications & Checker Widget */
     .spec-table-wrap {
+      max-width: 780px;
+      margin: 0 auto;
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
@@ -622,7 +618,7 @@
     }
 
     .spec-table th {
-      width: 36%;
+      width: 34%;
       background-color: var(--surface);
       color: var(--text-primary);
       font-weight: 500;
@@ -638,16 +634,22 @@
     }
 
     .checker-panel {
+      max-width: 720px;
+      margin: 24px auto 0;
       background-color: var(--surface);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
-      padding: 22px;
+      padding: 24px;
+    }
+
+    .checker-panel h3 {
+      text-align: center;
     }
 
     .checker-form {
-      margin-top: 14px;
+      margin-top: 16px;
       display: grid;
-      gap: 12px;
+      gap: 14px;
     }
 
     .field-label {
@@ -677,11 +679,12 @@
     .checker-actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      justify-content: center;
+      gap: 10px;
     }
 
     .state-box {
-      margin-top: 14px;
+      margin-top: 16px;
       padding: 14px 16px;
       border-radius: var(--radius-surface);
       border: 1px solid var(--hairline);
@@ -748,45 +751,44 @@
       flex-wrap: wrap;
     }
 
-    /* Unduhan */
-    .download-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-      gap: 24px;
-      align-items: start;
-    }
-
+    /* Centered Download Widget & OS Install Tabs */
     .release-panel {
+      max-width: 780px;
+      margin: 0 auto;
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
-      padding: 24px;
+      padding: 28px;
+      text-align: center;
     }
 
     .release-meta-row {
       display: flex;
       flex-wrap: wrap;
+      justify-content: center;
       gap: 8px 18px;
       margin-top: 10px;
-      padding-bottom: 16px;
+      padding-bottom: 18px;
       border-bottom: 1px solid var(--hairline);
       font-size: 0.875rem;
       color: var(--text-secondary);
     }
 
     .release-actions {
-      margin-top: 18px;
+      margin-top: 20px;
       display: flex;
       flex-wrap: wrap;
+      justify-content: center;
       gap: 10px;
     }
 
     .repo-box {
-      margin-top: 20px;
+      margin-top: 22px;
       padding: 16px;
       background-color: var(--surface);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
+      text-align: left;
     }
 
     .repo-label {
@@ -814,7 +816,7 @@
     }
 
     .feedback-line {
-      margin-top: 10px;
+      margin-top: 8px;
       font-size: 0.875rem;
       min-height: 20px;
       color: var(--text-secondary);
@@ -830,44 +832,122 @@
       font-weight: 500;
     }
 
-    .install-guides {
-      display: grid;
-      gap: 12px;
-    }
-
-    .guide-block {
+    /* OS Install Widget */
+    .os-widget {
+      max-width: 780px;
+      margin: 24px auto 0;
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
-      padding: 18px 20px;
+      padding: 24px 28px;
     }
 
-    .guide-block h3 {
-      font-size: 1.0625rem;
-    }
-
-    .guide-block p {
-      margin: 6px 0 0;
-      font-size: 0.9375rem;
-      color: var(--text-secondary);
-    }
-
-    .guide-links {
-      margin-top: 12px;
+    .os-widget-head {
       display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
       flex-wrap: wrap;
-      gap: 10px;
+      margin-bottom: 16px;
     }
 
-    /* FAQ */
-    .faq-layout {
+    .os-qgis-link {
+      font-size: 0.9375rem;
+      font-weight: 500;
+      color: var(--accent-ink);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+
+    .os-qgis-link:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .os-tablist {
       display: grid;
-      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-      gap: 36px;
-      align-items: start;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      padding: 6px;
+      background-color: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-surface);
     }
 
+    .os-tab {
+      appearance: none;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background-color: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .os-tab:hover:not([aria-selected="true"]) {
+      background-color: var(--ground);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .os-tab[aria-selected="true"] {
+      background-color: var(--accent);
+      color: var(--inverse-text);
+      border-color: var(--accent);
+    }
+
+    .os-panel {
+      margin-top: 20px;
+    }
+
+    .os-panel[hidden] {
+      display: none;
+    }
+
+    .os-steps {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      gap: 10px;
+      color: var(--text-secondary);
+      font-size: 0.9375rem;
+    }
+
+    .os-steps strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .os-cmd-box {
+      margin-top: 18px;
+      padding: 14px 16px;
+      background-color: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-surface);
+    }
+
+    .os-cmd-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .os-cmd-input {
+      flex: 1 1 260px;
+      font-size: 0.8125rem;
+    }
+
+    /* Centered FAQ */
     .faq-list {
+      max-width: 760px;
+      margin: 0 auto;
       display: grid;
       gap: 10px;
     }
@@ -933,7 +1013,7 @@
       max-width: 60ch;
     }
 
-    /* Closing */
+    /* Centered Closing Banner */
     .closing-band {
       background-color: var(--inverse-ground);
       color: var(--inverse-text);
@@ -947,20 +1027,21 @@
 
     .closing-row {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-      flex-wrap: wrap;
+      text-align: center;
+      gap: 22px;
     }
 
     .closing-row h2 {
       color: var(--inverse-text);
-      max-width: 26ch;
+      max-width: 24ch;
     }
 
     .closing-actions {
       display: flex;
       flex-wrap: wrap;
+      justify-content: center;
       gap: 12px;
     }
 
@@ -1019,16 +1100,14 @@
       margin-top: 32px;
       padding-top: 18px;
       border-top: 1px solid var(--hairline);
+      text-align: center;
       font-size: 0.875rem;
       color: var(--text-muted);
     }
 
     /* Responsive Tablet */
     @media (max-width: 1024px) {
-      .hero-grid,
-      .evidence-layout,
-      .download-grid,
-      .faq-layout {
+      .hero-grid {
         grid-template-columns: 1fr;
       }
 
@@ -1080,6 +1159,12 @@
         gap: 14px;
       }
 
+      .release-panel,
+      .os-widget,
+      .checker-panel {
+        padding: 20px;
+      }
+
       .spec-table th,
       .spec-table td {
         display: block;
@@ -1101,6 +1186,10 @@
 
       .nav-cta {
         margin-left: 0;
+      }
+
+      .footer-bottom {
+        text-align: left;
       }
     }
 
@@ -1166,9 +1255,9 @@
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="geoconnect_ai.zip" download>Unduh Plugin (.zip)</a>
-            <a class="btn btn-secondary" href="#unduh">Cara Pasang</a>
+            <a class="btn btn-secondary" href="#cara-pasang">Cara Pasang</a>
           </div>
-          <p class="trust-caption">QGIS 3.28 s.d. 4.2 · Gratis (GPL-2.0) · Tanpa pip install</p>
+          <p class="trust-caption">QGIS 3.28 s.d. 4.2 · Windows, Linux, macOS · Gratis (GPL-2.0)</p>
 
           <dl class="hero-metrics" aria-label="Ringkasan hasil uji paket">
             <div class="metric-item">
@@ -1331,7 +1420,7 @@
       </div>
     </section>
 
-    <!-- 4. Spesifikasi & Cek Cepat -->
+    <!-- 4. Spesifikasi & Widget Cek Terpusat -->
     <section id="bukti" class="band" aria-labelledby="bukti-title">
       <div class="container">
         <div class="section-header">
@@ -1339,137 +1428,177 @@
           <h2 id="bukti-title">Spesifikasi ringkas &amp; cek paket.</h2>
         </div>
 
-        <div class="evidence-layout">
-          <div class="spec-table-wrap">
-            <table class="spec-table">
-              <tbody>
-                <tr>
-                  <th>Versi QGIS</th>
-                  <td>QGIS 3.28 LTR s.d. 4.2.1 (Windows, macOS, Linux)</td>
-                </tr>
-                <tr>
-                  <th>Format Data</th>
-                  <td>FileGDB (<code>.gdb</code>), GeoPackage (<code>.gpkg</code>), QLR, Shapefile, CSV/XLSX</td>
-                </tr>
-                <tr>
-                  <th>Hasil Uji</th>
-                  <td>67/67 tes lulus · 94,2% sesuai MASTER · 99,94% akurasi sambung</td>
-                </tr>
-                <tr>
-                  <th>Keamanan Berkas</th>
-                  <td>Non-destruktif (disimpan ke grup layer baru <code>&lt;KODE&gt;_done</code>)</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <aside class="checker-panel" aria-labelledby="checker-title">
-            <h3 id="checker-title">Cek Nama Layer &amp; Manifes</h3>
-
-            <form class="checker-form" id="form-checker" novalidate>
-              <div>
-                <label class="field-label" for="input-kode-gardu">Kode gardu</label>
-                <input
-                  class="text-input"
-                  id="input-kode-gardu"
-                  name="kode_gardu"
-                  type="text"
-                  autocomplete="off"
-                  placeholder="Contoh: SBJ0045"
-                  aria-describedby="checker-state"
-                >
-              </div>
-              <div class="checker-actions">
-                <button type="submit" class="btn btn-primary" id="btn-simulasi">Cek Layer</button>
-                <button type="button" class="btn btn-surface" id="btn-cek-manifest">Cek plugins.xml</button>
-                <button type="button" class="btn btn-secondary" id="btn-reset-checker">Reset</button>
-              </div>
-            </form>
-
-            <div class="state-box" id="checker-state" role="status" aria-live="polite">
-              <div class="state-head">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9"></circle>
-                  <line x1="12" y1="8" x2="12" y2="12"></line>
-                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                </svg>
-                <span>Belum dicek</span>
-              </div>
-              <p class="state-body">Isi kode gardu lalu klik Cek Layer, atau klik Cek plugins.xml.</p>
-            </div>
-          </aside>
+        <div class="spec-table-wrap">
+          <table class="spec-table">
+            <tbody>
+              <tr>
+                <th>Versi QGIS</th>
+                <td>QGIS 3.28 LTR s.d. 4.2.1 (Windows, Linux, macOS)</td>
+              </tr>
+              <tr>
+                <th>Format Data</th>
+                <td>FileGDB (<code>.gdb</code>), GeoPackage (<code>.gpkg</code>), QLR, Shapefile, CSV/XLSX</td>
+              </tr>
+              <tr>
+                <th>Hasil Uji</th>
+                <td>67/67 tes lulus · 94,2% sesuai MASTER · 99,94% akurasi sambung</td>
+              </tr>
+              <tr>
+                <th>Keamanan Berkas</th>
+                <td>Non-destruktif (disimpan ke grup layer baru <code>&lt;KODE&gt;_done</code>)</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
+
+        <aside class="checker-panel" aria-labelledby="checker-title">
+          <h3 id="checker-title">Cek Nama Layer &amp; Manifes</h3>
+
+          <form class="checker-form" id="form-checker" novalidate>
+            <div>
+              <label class="field-label" for="input-kode-gardu">Kode gardu</label>
+              <input
+                class="text-input"
+                id="input-kode-gardu"
+                name="kode_gardu"
+                type="text"
+                autocomplete="off"
+                placeholder="Contoh: SBJ0045"
+                aria-describedby="checker-state"
+              >
+            </div>
+            <div class="checker-actions">
+              <button type="submit" class="btn btn-primary" id="btn-simulasi">Cek Layer</button>
+              <button type="button" class="btn btn-surface" id="btn-cek-manifest">Cek plugins.xml</button>
+              <button type="button" class="btn btn-secondary" id="btn-reset-checker">Reset</button>
+            </div>
+          </form>
+
+          <div class="state-box" id="checker-state" role="status" aria-live="polite">
+            <div class="state-head">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <span>Belum dicek</span>
+            </div>
+            <p class="state-body">Isi kode gardu lalu klik Cek Layer, atau klik Cek plugins.xml.</p>
+          </div>
+        </aside>
       </div>
     </section>
 
-    <!-- 5. Pusat Unduhan -->
+    <!-- 5. Pusat Unduhan & Tab Cara Pasang Lintas OS -->
     <section id="unduh" class="band band-alt" aria-labelledby="unduh-title">
       <div class="container">
         <div class="section-header">
-          <span class="section-index">04 · UNDUHAN</span>
-          <h2 id="unduh-title">Pilih cara pasang di QGIS.</h2>
+          <span class="section-index">04 · UNDUHAN &amp; INSTALASI</span>
+          <h2 id="unduh-title">Unduh paket &amp; pilih sistem operasi Anda.</h2>
         </div>
 
-        <div class="download-grid">
-          <div class="release-panel">
-            <h3>GeoConnect-AI v0.5.0</h3>
-            <div class="release-meta-row">
-              <span>111 KB</span>
-              <span>Lisensi GPL-2.0</span>
-              <span>QGIS 3.28+</span>
-            </div>
+        <div class="release-panel">
+          <h3>GeoConnect-AI v0.5.0</h3>
+          <div class="release-meta-row">
+            <span>111 KB</span>
+            <span>Lisensi GPL-2.0</span>
+            <span>QGIS 3.28+</span>
+          </div>
 
-            <div class="release-actions">
-              <a class="btn btn-primary" href="geoconnect_ai.zip" download>Unduh geoconnect_ai.zip</a>
-              <button type="button" class="btn btn-secondary" id="btn-auto-bundle">Bundel Otomatis Windows (.zip + .bat)</button>
-              <a class="btn btn-surface" href="Install-GeoConnect-AI.bat" download>Skrip .bat Saja</a>
-            </div>
+          <div class="release-actions">
+            <a class="btn btn-primary" href="geoconnect_ai.zip" download>Unduh geoconnect_ai.zip</a>
+            <button type="button" class="btn btn-secondary" id="btn-auto-bundle">Bundel Otomatis Windows (.zip + .bat)</button>
+            <a class="btn btn-surface" href="Install-GeoConnect-AI.bat" download>Skrip .bat Saja</a>
+          </div>
 
-            <div class="repo-box">
-              <label class="repo-label" for="repo-url-field">URL Repositori Plugin QGIS</label>
-              <div class="repo-bar">
-                <input
-                  class="text-input repo-url"
-                  id="repo-url-field"
-                  type="text"
-                  value="plugins.xml"
-                  readonly
-                >
-                <button type="button" class="btn btn-secondary" id="btn-copy-repo">Salin URL</button>
+          <div class="repo-box">
+            <label class="repo-label" for="repo-url-field">URL Repositori Plugin QGIS</label>
+            <div class="repo-bar">
+              <input
+                class="text-input repo-url"
+                id="repo-url-field"
+                type="text"
+                value="plugins.xml"
+                readonly
+              >
+              <button type="button" class="btn btn-secondary" id="btn-copy-repo">Salin URL</button>
+            </div>
+            <div class="feedback-line" id="download-feedback" role="status" aria-live="polite">
+              Tempel URL ini pada menu Plugins &gt; Settings &gt; Add di QGIS.
+            </div>
+          </div>
+        </div>
+
+        <div class="os-widget" id="cara-pasang" aria-labelledby="os-install-title">
+          <div class="os-widget-head">
+            <h3 id="os-install-title">Cara Pasang di Komputer Anda</h3>
+            <a class="os-qgis-link" href="https://qgis.org/download/" target="_blank" rel="noopener noreferrer">Unduh QGIS Resmi</a>
+          </div>
+
+          <div class="os-tablist" role="tablist" aria-label="Pilih sistem operasi">
+            <button type="button" class="os-tab" role="tab" id="tab-windows" aria-selected="true" aria-controls="panel-windows" tabindex="0">Windows</button>
+            <button type="button" class="os-tab" role="tab" id="tab-linux" aria-selected="false" aria-controls="panel-linux" tabindex="-1">Linux</button>
+            <button type="button" class="os-tab" role="tab" id="tab-macos" aria-selected="false" aria-controls="panel-macos" tabindex="-1">macOS</button>
+          </div>
+
+          <!-- Panel Windows -->
+          <div class="os-panel" id="panel-windows" role="tabpanel" aria-labelledby="tab-windows">
+            <ol class="os-steps">
+              <li><strong>Otomatis (.bat):</strong> Simpan <code>geoconnect_ai.zip</code> dan <code>Install-GeoConnect-AI.bat</code> di folder yang sama, lalu klik dua kali <code>Install-GeoConnect-AI.bat</code>.</li>
+              <li><strong>Lewat QGIS:</strong> Buka <strong>Plugins &gt; Manage and Install Plugins &gt; Install from ZIP</strong>, pilih <code>geoconnect_ai.zip</code>, lalu klik <strong>Install Plugin</strong>.</li>
+              <li><strong>Manual:</strong> Ekstrak folder <code>geoconnect_ai</code> ke direktori profil <code>QGIS3</code> atau <code>QGIS4</code> di bawah, lalu mulai ulang QGIS.</li>
+            </ol>
+            <div class="os-cmd-box">
+              <label class="field-label" for="cmd-windows">Path folder plugin Windows</label>
+              <div class="os-cmd-row">
+                <input class="text-input os-cmd-input" id="cmd-windows" type="text" value="%APPDATA%\QGIS\QGIS3\profiles\default\python\plugins" readonly>
+                <button type="button" class="btn btn-secondary os-copy-btn" data-target="cmd-windows" data-status="fb-windows">Salin Path</button>
               </div>
-              <div class="feedback-line" id="download-feedback" role="status" aria-live="polite">
-                Tempel URL ini pada menu Plugins &gt; Settings &gt; Add di QGIS.
-              </div>
+              <div class="feedback-line" id="fb-windows" role="status" aria-live="polite">Ganti QGIS3 menjadi QGIS4 jika memakai QGIS versi 4.</div>
             </div>
           </div>
 
-          <div class="install-guides">
-            <div class="guide-block">
-              <h3>1. Lewat ZIP (Semua OS)</h3>
-              <p>Di QGIS buka <strong>Plugins &gt; Manage and Install Plugins &gt; Install from ZIP</strong>, pilih <code>geoconnect_ai.zip</code>, lalu klik <strong>Install Plugin</strong>.</p>
-            </div>
-
-            <div class="guide-block">
-              <h3>2. Otomatis Windows (.bat)</h3>
-              <p>Letakkan <code>geoconnect_ai.zip</code> dan <code>Install-GeoConnect-AI.bat</code> di satu folder, lalu klik dua kali berkas <code>.bat</code>.</p>
-            </div>
-
-            <div class="guide-block">
-              <h3>Belum Ada QGIS?</h3>
-              <p>Pasang dulu QGIS Desktop resmi (disarankan versi LTR).</p>
-              <div class="guide-links">
-                <a class="btn btn-secondary" href="https://qgis.org/download/" target="_blank" rel="noopener noreferrer">Unduh QGIS Resmi</a>
+          <!-- Panel Linux -->
+          <div class="os-panel" id="panel-linux" role="tabpanel" aria-labelledby="tab-linux" hidden>
+            <ol class="os-steps">
+              <li><strong>Siapkan QGIS:</strong> Pasang QGIS dari pengelola paket distro (contoh Ubuntu/Debian: <code>sudo apt install qgis python3-qgis</code>).</li>
+              <li><strong>Lewat QGIS:</strong> Buka <strong>Plugins &gt; Manage and Install Plugins &gt; Install from ZIP</strong>, pilih <code>geoconnect_ai.zip</code>, lalu klik <strong>Install Plugin</strong>.</li>
+              <li><strong>Lewat Terminal:</strong> Ekstrak langsung ke direktori profil QGIS dengan perintah di bawah, lalu aktifkan di tab <strong>Installed</strong>.</li>
+            </ol>
+            <div class="os-cmd-box">
+              <label class="field-label" for="cmd-linux">Perintah terminal Linux</label>
+              <div class="os-cmd-row">
+                <input class="text-input os-cmd-input" id="cmd-linux" type="text" value="unzip -o geoconnect_ai.zip -d ~/.local/share/QGIS/QGIS3/profiles/default/python/plugins/" readonly>
+                <button type="button" class="btn btn-secondary os-copy-btn" data-target="cmd-linux" data-status="fb-linux">Salin Perintah</button>
               </div>
+              <div class="feedback-line" id="fb-linux" role="status" aria-live="polite">Ganti QGIS3 menjadi QGIS4 jika memakai QGIS versi 4.</div>
+            </div>
+          </div>
+
+          <!-- Panel macOS -->
+          <div class="os-panel" id="panel-macos" role="tabpanel" aria-labelledby="tab-macos" hidden>
+            <ol class="os-steps">
+              <li><strong>Siapkan QGIS:</strong> Unduh dan pasang paket <code>.dmg</code> resmi dari situs QGIS, lalu jalankan <code>QGIS.app</code> minimal sekali.</li>
+              <li><strong>Lewat QGIS:</strong> Buka <strong>Plugins &gt; Manage and Install Plugins &gt; Install from ZIP</strong>, pilih <code>geoconnect_ai.zip</code>, lalu klik <strong>Install Plugin</strong>.</li>
+              <li><strong>Lewat Terminal:</strong> Ekstrak folder <code>geoconnect_ai</code> ke folder Application Support di bawah, lalu mulai ulang QGIS.</li>
+            </ol>
+            <div class="os-cmd-box">
+              <label class="field-label" for="cmd-macos">Perintah terminal macOS</label>
+              <div class="os-cmd-row">
+                <input class="text-input os-cmd-input" id="cmd-macos" type="text" value='unzip -o geoconnect_ai.zip -d "$HOME/Library/Application Support/QGIS/QGIS3/profiles/default/python/plugins/"' readonly>
+                <button type="button" class="btn btn-secondary os-copy-btn" data-target="cmd-macos" data-status="fb-macos">Salin Perintah</button>
+              </div>
+              <div class="feedback-line" id="fb-macos" role="status" aria-live="polite">Ganti QGIS3 menjadi QGIS4 jika memakai QGIS versi 4.</div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 6. FAQ -->
+    <!-- 6. FAQ Terpusat -->
     <section id="faq" class="band" aria-labelledby="faq-title">
-      <div class="container faq-layout">
-        <div class="section-header" style="margin-bottom: 0;">
+      <div class="container">
+        <div class="section-header">
           <span class="section-index">05 · FAQ</span>
           <h2 id="faq-title">Pertanyaan umum.</h2>
         </div>
@@ -1558,7 +1687,7 @@
             <li><a href="#alur">Alur</a></li>
             <li><a href="#bukti">Spesifikasi</a></li>
             <li><a href="#unduh">Unduhan</a></li>
-            <li><a href="#faq">FAQ</a></li>
+            <li><a href="#cara-pasang">Cara Pasang OS</a></li>
           </ul>
         </div>
 
@@ -1632,6 +1761,28 @@
         });
       }
 
+      /* Pembantu salin input + pesan status */
+      function copyFromInput(inputEl, feedbackEl, okPrefix) {
+        if (!inputEl || !feedbackEl) return;
+        var val = inputEl.value;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(function () {
+            feedbackEl.className = "feedback-line is-ok";
+            feedbackEl.textContent = okPrefix + val;
+          }, function () {
+            inputEl.focus();
+            inputEl.select();
+            feedbackEl.className = "feedback-line is-warn";
+            feedbackEl.textContent = "Clipboard diblokir. Teks dipilih, tekan Ctrl+C.";
+          });
+        } else {
+          inputEl.focus();
+          inputEl.select();
+          feedbackEl.className = "feedback-line is-warn";
+          feedbackEl.textContent = "Teks dipilih, tekan Ctrl+C untuk menyalin.";
+        }
+      }
+
       /* Unduh bundel & salin URL */
       function triggerDownload(url, filename) {
         var a = document.createElement("a");
@@ -1640,12 +1791,6 @@
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-      }
-
-      function setDownloadFeedback(message, tone) {
-        if (!downloadFeedback) return;
-        downloadFeedback.className = "feedback-line" + (tone ? " " + tone : "");
-        downloadFeedback.textContent = message;
       }
 
       if (btnAutoBundle) {
@@ -1679,28 +1824,66 @@
               triggerDownload("Install-GeoConnect-AI.bat", "Install-GeoConnect-AI.bat");
             }, 300);
           }
-          setDownloadFeedback("Mengunduh geoconnect_ai.zip dan Install-GeoConnect-AI.bat.", "is-ok");
-        });
-      }
-
-      if (btnCopyRepo && repoInput) {
-        btnCopyRepo.addEventListener("click", function () {
-          var textToCopy = repoInput.value;
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(textToCopy).then(function () {
-              setDownloadFeedback("URL tersalin: " + textToCopy, "is-ok");
-            }, function () {
-              repoInput.focus();
-              repoInput.select();
-              setDownloadFeedback("Clipboard diblokir. Teks dipilih, tekan Ctrl+C.", "is-warn");
-            });
-          } else {
-            repoInput.focus();
-            repoInput.select();
-            setDownloadFeedback("Teks dipilih, tekan Ctrl+C untuk menyalin.", "is-warn");
+          if (downloadFeedback) {
+            downloadFeedback.className = "feedback-line is-ok";
+            downloadFeedback.textContent = "Mengunduh geoconnect_ai.zip dan Install-GeoConnect-AI.bat.";
           }
         });
       }
+
+      if (btnCopyRepo && repoInput && downloadFeedback) {
+        btnCopyRepo.addEventListener("click", function () {
+          copyFromInput(repoInput, downloadFeedback, "URL tersalin: ");
+        });
+      }
+
+      /* Tab Instalasi Windows / Linux / macOS (WAI-ARIA Keyboard + Click) */
+      var osTabs = Array.prototype.slice.call(document.querySelectorAll('.os-tab[role="tab"]'));
+      function activateOsTab(nextTab, moveFocus) {
+        if (!nextTab) return;
+        osTabs.forEach(function (tab) {
+          var selected = tab === nextTab;
+          tab.setAttribute("aria-selected", selected ? "true" : "false");
+          tab.setAttribute("tabindex", selected ? "0" : "-1");
+          var panelId = tab.getAttribute("aria-controls");
+          var panel = panelId ? document.getElementById(panelId) : null;
+          if (panel) {
+            panel.hidden = !selected;
+          }
+        });
+        if (moveFocus) {
+          nextTab.focus();
+        }
+      }
+
+      osTabs.forEach(function (tab, idx) {
+        tab.addEventListener("click", function () {
+          activateOsTab(tab, false);
+        });
+        tab.addEventListener("keydown", function (ev) {
+          var nextIdx = -1;
+          if (ev.key === "ArrowRight") nextIdx = (idx + 1) % osTabs.length;
+          else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + osTabs.length) % osTabs.length;
+          else if (ev.key === "Home") nextIdx = 0;
+          else if (ev.key === "End") nextIdx = osTabs.length - 1;
+          if (nextIdx >= 0) {
+            ev.preventDefault();
+            activateOsTab(osTabs[nextIdx], true);
+          }
+        });
+      });
+
+      document.querySelectorAll(".os-copy-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var targetId = btn.getAttribute("data-target");
+          var statusId = btn.getAttribute("data-status");
+          copyFromInput(
+            document.getElementById(targetId),
+            document.getElementById(statusId),
+            "Tersalin: "
+          );
+        });
+      });
 
       /* Cek Layer & Manifes (Empty, Loading, Error, Success) */
       function escapeHtml(str) {
