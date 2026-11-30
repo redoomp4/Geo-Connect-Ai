@@ -2,11 +2,11 @@
 <plugins>
   <pyqgis_plugin name="GeoConnect-AI" version="0.5.0">
     <description><![CDATA[Otomatisasi Topologi Jaringan APP-SLTR-JTR-Gardu untuk Simulasi PSS SINCAL (PT PLN UID Kaltimtara)]]></description>
-    <about><![CDATA[Plugin non-destruktif untuk snapping JTR ke Gardu lintas kode tanpa patahan V, pemurnian kawasan spasial, penyambungan dangling line, deteksi anomali APP menjadi hijau, serta usulan SLTR berantai (1 input, maks 1 output) dengan auto-tuning Machine Learning pada data proyek aktif.]]></about>
+    <about><![CDATA[Plugin non-destruktif untuk merapikan sambungan JTR ke Gardu, memvalidasi kawasan gardu, menandai seluruh APP menjadi hijau, dan menyusun jalur SLTR berantai dalam satu klik.]]></about>
     <version>0.5.0</version>
     <qgis_minimum_version>3.28</qgis_minimum_version>
     <qgis_maximum_version>4.99</qgis_maximum_version>
-    <homepage>https://github.com/pln-uid-kaltimtara/geoconnect-ai</homepage>
+    <homepage>https://github.com/redoomp4/Geo-Connect-Ai</homepage>
     <file_name>geoconnect_ai.zip</file_name>
     <author_name><![CDATA[GeoConnect-AI Team, Mahasiswa KP PT PLN UID Kaltimtara]]></author_name>
     <download_url>geoconnect_ai.zip</download_url>
@@ -15,8 +15,8 @@
     <update_date>2026-11-30T00:00:00</update_date>
     <experimental>True</experimental>
     <deprecated>False</deprecated>
-    <tracker>https://github.com/pln-uid-kaltimtara/geoconnect-ai/issues</tracker>
-    <repository>https://github.com/pln-uid-kaltimtara/geoconnect-ai</repository>
+    <tracker>https://github.com/redoomp4/Geo-Connect-Ai/issues</tracker>
+    <repository>https://github.com/redoomp4/Geo-Connect-Ai</repository>
     <tags>electrical,network,topology,snapping,dangling,pln,sincal,jtr,gardu,app,sltr</tags>
   </pyqgis_plugin>
 </plugins>

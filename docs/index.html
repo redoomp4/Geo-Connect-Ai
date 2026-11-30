@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GeoConnect-AI v0.5.0 | Plugin Topologi JTR, SLTR, dan APP untuk QGIS</title>
-  <meta name="description" content="Unduh plugin QGIS GeoConnect-AI v0.5.0 (GPL-2.0) untuk snapping JTR ke Gardu tanpa patahan cabang V, validasi kawasan spasial, penandaan APP hijau, serta rantai SLTR bebas silang.">
+  <title>GeoConnect-AI v0.5.0 | Plugin Topologi JTR, SLTR, dan APP di QGIS</title>
+  <meta name="description" content="Unduh GeoConnect-AI v0.5.0 (GPL-2.0): plugin QGIS untuk merapikan sambungan JTR ke Gardu, kawasan gardu, APP hijau, dan jalur SLTR dalam sekali klik.">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,11 +21,9 @@
       --inverse-ground: #141314;
       --inverse-text: #fcfcfd;
       --inverse-sub: #c9c8cc;
-      --inverse-border: #343336;
       --accent: #2e5bff;
       --accent-hover: #1e44d8;
       --accent-ink: #244be0;
-      --inverse-accent: #7595ff;
       --ok-text: #0f6b3e;
       --ok-bg: #eaf7f0;
       --ok-border: #b8dfc9;
@@ -42,8 +40,8 @@
       --radius-surface: 8px;
       --radius-control: 9999px;
       --radius-tag: 4px;
-      --band-top: clamp(64px, 5vw + 40px, 96px);
-      --band-bottom: clamp(48px, 4vw + 30px, 64px);
+      --band-top: clamp(56px, 5vw + 32px, 88px);
+      --band-bottom: clamp(44px, 4vw + 24px, 60px);
     }
 
     *, *::before, *::after {
@@ -68,14 +66,12 @@
     a[href],
     button:not(:disabled),
     summary,
-    label[for],
-    select:not(:disabled) {
+    label[for] {
       cursor: pointer;
     }
 
     button:disabled,
-    input:disabled,
-    select:disabled {
+    input:disabled {
       cursor: not-allowed;
       opacity: 0.55;
     }
@@ -136,19 +132,7 @@
       padding-right: var(--page-margin);
     }
 
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
-    /* Header dan Navigasi */
+    /* Header & Navigation */
     .site-header {
       position: sticky;
       top: 0;
@@ -162,9 +146,9 @@
       align-items: center;
       justify-content: space-between;
       gap: 20px;
-      min-height: 72px;
-      padding-top: 10px;
-      padding-bottom: 10px;
+      min-height: 70px;
+      padding-top: 8px;
+      padding-bottom: 8px;
     }
 
     .wordmark {
@@ -182,8 +166,8 @@
     }
 
     .wordmark img {
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
       border-radius: var(--radius-tag);
     }
 
@@ -201,7 +185,7 @@
     .nav-desktop {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     .nav-link {
@@ -251,7 +235,7 @@
       display: none;
       border-top: 1px solid var(--hairline);
       background-color: var(--ground);
-      padding: 16px var(--page-margin) 24px;
+      padding: 14px var(--page-margin) 20px;
     }
 
     .nav-mobile-drawer.is-open {
@@ -279,7 +263,7 @@
       background-color: var(--surface);
     }
 
-    /* Tombol Aksi */
+    /* Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
@@ -324,10 +308,6 @@
       border-color: var(--text-secondary);
     }
 
-    .btn-secondary:active {
-      background-color: #ebebea;
-    }
-
     .btn-surface {
       background-color: var(--surface);
       color: var(--text-primary);
@@ -361,7 +341,7 @@
       border-color: var(--inverse-text);
     }
 
-    /* Struktur Section dan Tipografi */
+    /* Section & Type */
     .band {
       padding-top: var(--band-top);
       padding-bottom: var(--band-bottom);
@@ -372,7 +352,7 @@
     }
 
     .band-hero {
-      padding-top: clamp(44px, 4vw + 24px, 76px);
+      padding-top: clamp(40px, 4vw + 20px, 72px);
       padding-bottom: var(--band-bottom);
     }
 
@@ -405,21 +385,16 @@
     }
 
     .lead {
-      margin: 20px 0 0;
+      margin: 18px 0 0;
       font-size: 1.0625rem;
-      line-height: 1.65;
+      line-height: 1.6;
       color: var(--text-secondary);
-      max-width: 54ch;
+      max-width: 50ch;
     }
 
     .section-header {
-      max-width: 64ch;
-      margin-bottom: 40px;
-    }
-
-    .section-header p {
-      margin: 12px 0 0;
-      color: var(--text-secondary);
+      max-width: 56ch;
+      margin-bottom: 36px;
     }
 
     .section-index {
@@ -428,11 +403,11 @@
       font-size: 0.8125rem;
       font-weight: 600;
       color: var(--accent-ink);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       font-variant-numeric: tabular-nums;
     }
 
-    /* Section 1: Hero */
+    /* Hero */
     .hero-grid {
       display: grid;
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -444,41 +419,41 @@
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
-      margin-top: 28px;
+      margin-top: 24px;
     }
 
     .trust-caption {
-      margin: 18px 0 0;
+      margin: 16px 0 0;
       font-size: 0.875rem;
       color: var(--text-muted);
     }
 
     .hero-metrics {
-      margin: 30px 0 0;
-      padding: 20px 0 0;
+      margin: 26px 0 0;
+      padding: 18px 0 0;
       border-top: 1px solid var(--hairline);
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 20px;
+      gap: 16px;
     }
 
     .metric-item dt {
-      font-size: 1.75rem;
+      font-size: 1.625rem;
       font-weight: 600;
-      line-height: 1.1;
+      line-height: 1.15;
       letter-spacing: -0.02em;
       color: var(--text-primary);
       font-variant-numeric: tabular-nums;
     }
 
     .metric-item dd {
-      margin: 6px 0 0;
+      margin: 4px 0 0;
       font-size: 0.875rem;
-      line-height: 1.45;
       color: var(--text-muted);
     }
 
     .browser-frame {
+      margin: 0;
       background-color: var(--surface);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
@@ -510,23 +485,17 @@
       white-space: nowrap;
     }
 
-    .browser-frame img {
-      width: 100%;
-      height: auto;
-      background-color: var(--ground);
-    }
-
-    /* Section 2: Fitur Bergantian Sisi */
+    /* Fitur */
     .feature-rows {
       display: flex;
       flex-direction: column;
-      gap: 48px;
+      gap: 44px;
     }
 
     .feature-row {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 40px;
+      gap: 36px;
       align-items: center;
     }
 
@@ -539,13 +508,13 @@
     }
 
     .feature-copy p {
-      margin: 12px 0 0;
+      margin: 10px 0 0;
       color: var(--text-secondary);
-      max-width: 56ch;
+      max-width: 50ch;
     }
 
     .feature-points {
-      margin: 16px 0 0;
+      margin: 14px 0 0;
       padding: 0;
       list-style: none;
       display: grid;
@@ -554,7 +523,7 @@
 
     .feature-points li {
       position: relative;
-      padding-left: 18px;
+      padding-left: 16px;
       color: var(--text-secondary);
       font-size: 0.9375rem;
     }
@@ -564,8 +533,8 @@
       position: absolute;
       left: 0;
       top: 0.62em;
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
       background-color: var(--accent);
     }
@@ -574,45 +543,35 @@
       background-color: var(--surface);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
-      padding: 20px;
+      padding: 18px;
     }
 
-    .diagram-caption {
-      margin: 12px 0 0;
-      font-size: 0.875rem;
-      color: var(--text-muted);
-      border-top: 1px solid var(--hairline);
-      padding-top: 10px;
-    }
-
-    /* Section 3: Alur 4 Tahap Terhubung */
+    /* Alur */
     .process-list {
       list-style: none;
       margin: 0;
       padding: 0;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 20px;
-      position: relative;
+      gap: 18px;
     }
 
     .process-step {
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
-      padding: 22px 20px;
+      padding: 20px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      position: relative;
+      gap: 8px;
     }
 
     .step-number {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 34px;
-      height: 34px;
+      width: 32px;
+      height: 32px;
       border-radius: var(--radius-surface);
       background-color: var(--surface);
       border: 1px solid var(--border-strong);
@@ -633,11 +592,11 @@
       color: var(--text-secondary);
     }
 
-    /* Section 4: Bukti Pengujian dan Pemeriksa Kesiapan */
+    /* Spesifikasi & Cek */
     .evidence-layout {
       display: grid;
       grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-      gap: 32px;
+      gap: 28px;
       align-items: start;
     }
 
@@ -663,7 +622,7 @@
     }
 
     .spec-table th {
-      width: 38%;
+      width: 36%;
       background-color: var(--surface);
       color: var(--text-primary);
       font-weight: 500;
@@ -682,17 +641,11 @@
       background-color: var(--surface);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
-      padding: 24px;
-    }
-
-    .checker-panel p {
-      margin: 8px 0 0;
-      font-size: 0.9375rem;
-      color: var(--text-secondary);
+      padding: 22px;
     }
 
     .checker-form {
-      margin-top: 18px;
+      margin-top: 14px;
       display: grid;
       gap: 12px;
     }
@@ -724,12 +677,12 @@
     .checker-actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
     }
 
     .state-box {
-      margin-top: 16px;
-      padding: 16px;
+      margin-top: 14px;
+      padding: 14px 16px;
       border-radius: var(--radius-surface);
       border: 1px solid var(--hairline);
       background-color: var(--ground);
@@ -762,7 +715,7 @@
     }
 
     .state-body {
-      margin: 8px 0 0;
+      margin: 6px 0 0;
       font-size: 0.875rem;
       color: var(--text-secondary);
     }
@@ -774,7 +727,7 @@
     }
 
     .mapping-list {
-      margin: 12px 0 0;
+      margin: 10px 0 0;
       padding: 0;
       list-style: none;
       display: grid;
@@ -795,11 +748,11 @@
       flex-wrap: wrap;
     }
 
-    /* Section 5: Pusat Unduhan dan Instalasi Resmi */
+    /* Unduhan */
     .download-grid {
       display: grid;
       grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-      gap: 28px;
+      gap: 24px;
       align-items: start;
     }
 
@@ -807,29 +760,29 @@
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
-      padding: 28px;
+      padding: 24px;
     }
 
     .release-meta-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px 20px;
-      margin-top: 12px;
-      padding-bottom: 18px;
+      gap: 8px 18px;
+      margin-top: 10px;
+      padding-bottom: 16px;
       border-bottom: 1px solid var(--hairline);
       font-size: 0.875rem;
       color: var(--text-secondary);
     }
 
     .release-actions {
-      margin-top: 22px;
+      margin-top: 18px;
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
     }
 
     .repo-box {
-      margin-top: 24px;
+      margin-top: 20px;
       padding: 16px;
       background-color: var(--surface);
       border: 1px solid var(--hairline);
@@ -848,7 +801,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
 
@@ -857,13 +810,13 @@
       font-size: 0.875rem;
       color: var(--text-primary);
       overflow-wrap: anywhere;
-      flex: 1 1 240px;
+      flex: 1 1 220px;
     }
 
     .feedback-line {
       margin-top: 10px;
       font-size: 0.875rem;
-      min-height: 22px;
+      min-height: 20px;
       color: var(--text-secondary);
     }
 
@@ -879,14 +832,14 @@
 
     .install-guides {
       display: grid;
-      gap: 14px;
+      gap: 12px;
     }
 
     .guide-block {
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
-      padding: 20px;
+      padding: 18px 20px;
     }
 
     .guide-block h3 {
@@ -894,7 +847,7 @@
     }
 
     .guide-block p {
-      margin: 8px 0 0;
+      margin: 6px 0 0;
       font-size: 0.9375rem;
       color: var(--text-secondary);
     }
@@ -906,11 +859,11 @@
       gap: 10px;
     }
 
-    /* Section 6: FAQ */
+    /* FAQ */
     .faq-layout {
       display: grid;
       grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-      gap: 40px;
+      gap: 36px;
       align-items: start;
     }
 
@@ -970,17 +923,17 @@
     }
 
     .faq-answer {
-      padding: 0 18px 18px;
+      padding: 0 18px 16px;
       color: var(--text-secondary);
       font-size: 0.9375rem;
     }
 
     .faq-answer p {
       margin: 0;
-      max-width: 65ch;
+      max-width: 60ch;
     }
 
-    /* Section 7: Closing Banner Kontras Balik */
+    /* Closing */
     .closing-band {
       background-color: var(--inverse-ground);
       color: var(--inverse-text);
@@ -996,19 +949,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 28px;
+      gap: 24px;
       flex-wrap: wrap;
     }
 
-    .closing-copy h2 {
+    .closing-row h2 {
       color: var(--inverse-text);
-      max-width: 28ch;
-    }
-
-    .closing-copy p {
-      margin: 12px 0 0;
-      color: var(--inverse-sub);
-      max-width: 54ch;
+      max-width: 26ch;
     }
 
     .closing-actions {
@@ -1017,32 +964,32 @@
       gap: 12px;
     }
 
-    /* Section 8: Footer */
+    /* Footer */
     .site-footer {
       background-color: var(--ground);
       border-top: 1px solid var(--hairline);
-      padding-top: 56px;
-      padding-bottom: 40px;
+      padding-top: 48px;
+      padding-bottom: 36px;
     }
 
     .footer-grid {
       display: grid;
       grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
-      gap: 32px;
+      gap: 28px;
     }
 
     .footer-brand p {
-      margin: 12px 0 0;
+      margin: 10px 0 0;
       font-size: 0.9375rem;
       color: var(--text-secondary);
-      max-width: 34ch;
+      max-width: 32ch;
     }
 
     .footer-col h3 {
       font-size: 0.9375rem;
       font-weight: 600;
       color: var(--text-primary);
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .footer-col ul {
@@ -1050,7 +997,7 @@
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 6px;
+      gap: 4px;
     }
 
     .footer-col a {
@@ -1069,19 +1016,14 @@
     }
 
     .footer-bottom {
-      margin-top: 40px;
-      padding-top: 20px;
+      margin-top: 32px;
+      padding-top: 18px;
       border-top: 1px solid var(--hairline);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
       font-size: 0.875rem;
       color: var(--text-muted);
     }
 
-    /* Breakpoint Tablet (<= 1024px) */
+    /* Responsive Tablet */
     @media (max-width: 1024px) {
       .hero-grid,
       .evidence-layout,
@@ -1099,7 +1041,7 @@
       }
     }
 
-    /* Menu Hamburger (< 860px) */
+    /* Mobile Nav */
     @media (max-width: 860px) {
       .nav-desktop {
         display: none;
@@ -1120,7 +1062,7 @@
       }
     }
 
-    /* Breakpoint Ponsel (< 640px) */
+    /* Mobile Layout */
     @media (max-width: 639px) {
       .header-inner {
         gap: 10px;
@@ -1131,14 +1073,11 @@
         font-size: 1rem;
       }
 
-      .hero-metrics {
-        grid-template-columns: 1fr;
-        gap: 14px;
-      }
-
+      .hero-metrics,
       .process-list,
       .footer-grid {
         grid-template-columns: 1fr;
+        gap: 14px;
       }
 
       .spec-table th,
@@ -1163,13 +1102,6 @@
       .nav-cta {
         margin-left: 0;
       }
-
-      .hero-actions .btn,
-      .release-actions .btn,
-      .closing-actions .btn,
-      .checker-actions .btn {
-        width: 100%;
-      }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1189,16 +1121,16 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="wordmark" href="#konten-utama">
-        <img src="icon.png" alt="" width="32" height="32">
+        <img src="icon.png" alt="" width="30" height="30">
         <span>GeoConnect-AI</span>
         <span class="version-tag">v0.5.0</span>
       </a>
 
       <nav class="nav-desktop" aria-label="Navigasi utama">
-        <a class="nav-link" href="#fitur">Kemampuan</a>
-        <a class="nav-link" href="#alur">Alur Kerja</a>
-        <a class="nav-link" href="#bukti">Bukti Uji</a>
-        <a class="nav-link" href="#faq">Tanya Jawab</a>
+        <a class="nav-link" href="#fitur">Fitur</a>
+        <a class="nav-link" href="#alur">Alur</a>
+        <a class="nav-link" href="#bukti">Spesifikasi</a>
+        <a class="nav-link" href="#faq">FAQ</a>
         <a class="btn btn-primary nav-cta" href="#unduh">Unduh v0.5.0</a>
       </nav>
 
@@ -1214,10 +1146,10 @@
 
     <div class="nav-mobile-drawer" id="panel-nav" hidden>
       <nav class="nav-mobile-list" aria-label="Navigasi seluler">
-        <a href="#fitur">Kemampuan</a>
-        <a href="#alur">Alur Kerja</a>
-        <a href="#bukti">Bukti Uji</a>
-        <a href="#faq">Tanya Jawab</a>
+        <a href="#fitur">Fitur</a>
+        <a href="#alur">Alur</a>
+        <a href="#bukti">Spesifikasi</a>
+        <a href="#faq">FAQ</a>
         <a href="#unduh">Unduh v0.5.0</a>
       </nav>
     </div>
@@ -1228,40 +1160,40 @@
     <section class="band-hero" aria-labelledby="hero-title">
       <div class="container hero-grid">
         <div>
-          <h1 id="hero-title">Rapikan topologi JTR, SLTR, dan APP di QGIS dalam satu klik.</h1>
+          <h1 id="hero-title">Rapikan jaringan JTR, SLTR, dan APP di QGIS sekali klik.</h1>
           <p class="lead">
-            Plugin non-destruktif untuk menyambung segmen JTR ke Gardu tanpa patahan cabang V, menyaring segmen meluber di luar kawasan, mengubah seluruh APP menjadi hijau, dan membangun jalur SLTR berantai siap ekspor ke PSS SINCAL.
+            Sambung otomatis jalur JTR ke Gardu, ubah seluruh APP menjadi hijau, dan susun SLTR rapi tanpa merusak data asli.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="geoconnect_ai.zip" download>Unduh geoconnect_ai.zip (v0.5.0)</a>
-            <a class="btn btn-secondary" href="#unduh">Lihat Opsi Instalasi</a>
+            <a class="btn btn-primary" href="geoconnect_ai.zip" download>Unduh Plugin (.zip)</a>
+            <a class="btn btn-secondary" href="#unduh">Cara Pasang</a>
           </div>
-          <p class="trust-caption">Kompatibel QGIS 3.28 LTR s.d. 4.2.1 · Python bawaan QGIS · Lisensi GNU GPL v2.0</p>
+          <p class="trust-caption">QGIS 3.28 s.d. 4.2 · Gratis (GPL-2.0) · Tanpa pip install</p>
 
           <dl class="hero-metrics" aria-label="Ringkasan hasil uji paket">
             <div class="metric-item">
               <dt>67 / 67</dt>
-              <dd>Pengujian unit dan integrasi PyQGIS lulus setelah pembaruan terakhir</dd>
+              <dd>Uji otomatis lulus</dd>
             </div>
             <div class="metric-item">
               <dt>94,2%</dt>
-              <dd>Kecocokan tepi tepat (178/189) terhadap data MASTER SBJ0045</dd>
+              <dd>Cocok data MASTER</dd>
             </div>
             <div class="metric-item">
               <dt>0 paket</dt>
-              <dd>Dependensi eksternal tambahan di luar PyQGIS dan Python standar</dd>
+              <dd>Tanpa library luar</dd>
             </div>
           </dl>
         </div>
 
-        <figure class="browser-frame" style="margin: 0;">
+        <figure class="browser-frame">
           <div class="browser-chrome">
             <span class="browser-title">QGIS Desktop · GeoConnect-AI v0.5.0</span>
             <span class="browser-meta">Non-destruktif</span>
           </div>
           <img
             src="geoconnect-ai-ui-mockup.png"
-            alt="Tampilan jendela dialog GeoConnect-AI di QGIS Desktop yang menampilkan pemetaan layer Gardu, APP, Tiang TR, JTR, dan SLTR beserta hasil topologi"
+            alt="Dialog plugin GeoConnect-AI di QGIS Desktop bersama pratinjau hasil topologi jaringan"
             width="1744"
             height="1393"
             fetchpriority="high"
@@ -1270,167 +1202,141 @@
       </div>
     </section>
 
-    <!-- 2. Kemampuan Utama (Baris Teks dan Skema Bergantian Sisi) -->
+    <!-- 2. Fitur Utama -->
     <section id="fitur" class="band" aria-labelledby="fitur-title">
       <div class="container">
         <div class="section-header">
-          <span class="section-index">01 · KEMAMPUAN INTI</span>
-          <h2 id="fitur-title">Tiga mekanisme topologi untuk data jaringan distribusi listrik.</h2>
-          <p>Dirancang dari permasalahan lapangan pada berkas FileGDB dan GeoPackage PT PLN (Persero) UID Kalimantan Timur dan Utara.</p>
+          <span class="section-index">01 · FITUR</span>
+          <h2 id="fitur-title">Tiga perbaikan otomatis di kanvas QGIS.</h2>
         </div>
 
         <div class="feature-rows">
           <article class="feature-row">
             <div class="feature-copy">
-              <h3>Snapping lintas gardu tanpa menarik cabang berbentuk V</h3>
-              <p>
-                Ketika segmen JTR melintas di sisi jalan dekat gardu atau terputus cukup jauh dari titik gardu, penyambungan biasa kerap membelokkan garis menjadi bentuk huruf V yang menyalahi jalur tiang.
-              </p>
+              <h3>Jalur JTR lurus tanpa cabang huruf V</h3>
+              <p>Menyambung ujung JTR ke gardu dan tiang terdekat tanpa menarik garis jalan menjadi sudut patah.</p>
               <ul class="feature-points">
-                <li>Segmen yang sudah menerus di dekat gardu dipertahankan dan diteruskan melewati simpul gardu tanpa ditarik balik.</li>
-                <li>Komponen JTR terisolasi hingga jarak 300 m disambung melalui koridor Tiang TR berjarak kurang dari 12 m dari jalur jalan.</li>
-                <li>Menghormati kecocokan kode gardu lintas penamaan kolom seperti <code>kode_gardu</code>, <code>nmgardu</code>, hingga <code>ssotnumber</code>.</li>
+                <li>Lurus melewati titik gardu di tepi jalan</li>
+                <li>Menjangkau JTR terpisah lewat koridor tiang</li>
               </ul>
             </div>
 
             <div class="feature-visual">
-              <svg viewBox="0 0 460 220" width="460" height="220" role="img" aria-label="Skema perbandingan: jalur JTR lurus melewati gardu dan tersambung lewat Tiang TR tanpa patahan huruf V">
+              <svg viewBox="0 0 460 220" width="460" height="220" role="img" aria-label="Skema jalur JTR lurus melewati gardu dan terhubung melalui tiang">
                 <rect x="0" y="0" width="460" height="220" rx="6" fill="#ffffff" stroke="#e0e0df"></rect>
-                <!-- Garis bantu koridor jalan -->
                 <line x1="24" y1="156" x2="436" y2="92" stroke="#e0e0df" stroke-width="18" stroke-linecap="round"></line>
-                <!-- Contoh V yang dihindari (kiri atas) -->
                 <path d="M 46 66 L 106 96 L 78 44" fill="none" stroke="#9a3412" stroke-width="2" stroke-dasharray="4 4"></path>
-                <text x="26" y="34" font-size="11" fill="#9a3412" font-family="Host Grotesk, sans-serif" font-weight="600">Dihindari: tarikan balik sudut V</text>
-                <!-- Jalur JTR hasil snapping bersih -->
+                <text x="26" y="34" font-size="11" fill="#9a3412" font-family="Host Grotesk, sans-serif" font-weight="600">Hindari sudut V</text>
                 <polyline points="36,154 198,129 318,110 422,94" fill="none" stroke="#2e5bff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></polyline>
                 <line x1="198" y1="129" x2="184" y2="86" stroke="#2e5bff" stroke-width="3" stroke-dasharray="5 3"></line>
-                <!-- Gardu Segitiga -->
                 <polygon points="184,72 195,91 173,91" fill="#2e5bff" stroke="#ffffff" stroke-width="2"></polygon>
-                <text x="150" y="64" font-size="11" fill="#201f20" font-family="Host Grotesk, sans-serif" font-weight="600">Gardu Distribusi</text>
-                <!-- Tiang TR -->
+                <text x="166" y="62" font-size="11" fill="#201f20" font-family="Host Grotesk, sans-serif" font-weight="600">Gardu</text>
                 <circle cx="114" cy="142" r="5" fill="#201f20" stroke="#ffffff" stroke-width="1.5"></circle>
                 <circle cx="198" cy="129" r="5" fill="#201f20" stroke="#ffffff" stroke-width="1.5"></circle>
                 <circle cx="318" cy="110" r="5" fill="#201f20" stroke="#ffffff" stroke-width="1.5"></circle>
                 <circle cx="422" cy="94" r="5" fill="#201f20" stroke="#ffffff" stroke-width="1.5"></circle>
-                <text x="272" y="142" font-size="11" fill="#494949" font-family="Host Grotesk, sans-serif">Rute melalui koridor Tiang TR</text>
+                <text x="308" y="142" font-size="11" fill="#494949" font-family="Host Grotesk, sans-serif">Koridor Tiang</text>
               </svg>
-              <p class="diagram-caption">Skema pemeriksaan sudut: segmen multi-simpul tetap berada di koridor jalan dan meneruskan rute ke simpul tiang berikutnya.</p>
             </div>
           </article>
 
           <article class="feature-row is-reversed">
             <div class="feature-copy">
-              <h3>Pemurnian kawasan spasial dan pemulihan JTR yang hilang</h3>
-              <p>
-                Pada beberapa data FileGDB, label kode gardu pada segmen JTR bisa tertukar dengan gardu tetangga, atau fitur JTR di kawasan tersebut kosong sama sekali meskipun APP, Tiang TR, dan Gardu lengkap.
-              </p>
+              <h3>Batas kawasan otomatis per gardu</h3>
+              <p>Menjaga jaringan tetap di area gardunya sendiri dan melengkapi JTR yang kosong dari data MASTER.</p>
               <ul class="feature-points">
-                <li>Poligon kawasan dibentuk langsung dari sebaran Gardu, APP, dan SLTR aktif pada kanvas QGIS.</li>
-                <li>Segmen yang meluber lebih dari 95 m ke luar kawasan dipangkas atau disaring supaya tidak menarik jaringan ke daerah lain.</li>
-                <li>Bila layer JTR target kosong, plugin menarik segmen fisik dari grup <code>MASTER</code> proyek aktif atau merekonstruksi JTR minimum spanning tree (Prim).</li>
+                <li>Pangkas garis nyasar ke gardu tetangga</li>
+                <li>Bentuk ulang JTR otomatis jika belum tersedia</li>
               </ul>
             </div>
 
             <div class="feature-visual">
-              <svg viewBox="0 0 460 220" width="460" height="220" role="img" aria-label="Skema kawasan spasial gardu yang menyaring segmen JTR tetangga dan memulihkan JTR lokal">
+              <svg viewBox="0 0 460 220" width="460" height="220" role="img" aria-label="Skema batas kawasan gardu yang menyaring garis luar area">
                 <rect x="0" y="0" width="460" height="220" rx="6" fill="#ffffff" stroke="#e0e0df"></rect>
-                <!-- Poligon kawasan target -->
                 <polygon points="44,44 252,38 268,176 58,184" fill="#eef3ff" stroke="#2e5bff" stroke-width="1.5" stroke-dasharray="6 4"></polygon>
-                <text x="58" y="64" font-size="11" fill="#244be0" font-family="Host Grotesk, sans-serif" font-weight="600">Kawasan Spasial Target (Gardu + APP + SLTR)</text>
-                <!-- Garis JTR valid di dalam kawasan -->
+                <text x="58" y="64" font-size="11" fill="#244be0" font-family="Host Grotesk, sans-serif" font-weight="600">Kawasan Gardu</text>
                 <polyline points="84,128 148,118 214,132" fill="none" stroke="#2e5bff" stroke-width="3.5" stroke-linecap="round"></polyline>
                 <polygon points="84,116 94,134 74,134" fill="#2e5bff" stroke="#ffffff" stroke-width="1.8"></polygon>
                 <circle cx="148" cy="118" r="4.5" fill="#0f6b3e"></circle>
                 <circle cx="214" cy="132" r="4.5" fill="#0f6b3e"></circle>
-                <!-- Kawasan tetangga / outlier -->
                 <line x1="254" y1="138" x2="394" y2="162" stroke="#9a3412" stroke-width="2.5" stroke-dasharray="4 4"></line>
                 <circle cx="394" cy="162" r="5" fill="#9a3412"></circle>
-                <text x="284" y="118" font-size="11" fill="#9a3412" font-family="Host Grotesk, sans-serif" font-weight="600">Dipangkas (&gt; 95 m dari kawasan)</text>
+                <text x="304" y="122" font-size="11" fill="#9a3412" font-family="Host Grotesk, sans-serif" font-weight="600">Luar area dipangkas</text>
               </svg>
-              <p class="diagram-caption">Pemetaan batas wilayah mengikuti koordinat fisik di kanvas, bukan sekadar teks atribut yang berpotensi tertukar.</p>
             </div>
           </article>
 
           <article class="feature-row">
             <div class="feature-copy">
-              <h3>Rantai SLTR bebas menyilang dengan auto-tuning di GDB baru</h3>
-              <p>
-                Setiap APP harus berubah status menjadi hijau (<code>ADA</code>) dan terhubung ke jaringan tegangan rendah maksimal 2 garis (1 masuk dari sumber, paling banyak 1 keluar ke APP berdekatan).
-              </p>
+              <h3>Sambungan SLTR rapi dan semua APP hijau</h3>
+              <p>Menghubungkan setiap titik pelanggan ke jaringan terdekat tanpa garis saling silang, siap untuk daerah baru.</p>
               <ul class="feature-points">
-                <li>Model <em>L2-Regularized Logistic Regression</em> menilai 7 fitur geometri (rasio jarak P95/P99, penalti silang garis, arah maju, dan kesamaan sudut).</li>
-                <li>Ketika dijalankan pada daerah baru, parameter skala jarak dan bobot model dikalibrasi otomatis dengan <em>online fine-tuning</em> 15 epoch dari segmen SLTR eksisting.</li>
-                <li>Segmen baru dirapikan memakai optimasi <code>2-Opt</code> agar garis sambungan pelanggan tidak saling memotong.</li>
+                <li>Maksimal 1 jalur masuk dan 1 jalur keluar</li>
+                <li>Menyesuaikan jarak otomatis di tiap proyek</li>
               </ul>
             </div>
 
             <div class="feature-visual">
-              <svg viewBox="0 0 460 220" width="460" height="220" role="img" aria-label="Skema SLTR berantai dari Tiang TR ke titik APP berurutan maksimal 2 derajat per APP">
+              <svg viewBox="0 0 460 220" width="460" height="220" role="img" aria-label="Skema SLTR berantai bebas silang menghubungkan semua APP menjadi hijau">
                 <rect x="0" y="0" width="460" height="220" rx="6" fill="#ffffff" stroke="#e0e0df"></rect>
-                <!-- JTR Utama -->
                 <line x1="40" y1="168" x2="410" y2="168" stroke="#2e5bff" stroke-width="4" stroke-linecap="round"></line>
                 <circle cx="132" cy="168" r="6" fill="#201f20" stroke="#ffffff" stroke-width="1.8"></circle>
                 <circle cx="298" cy="168" r="6" fill="#201f20" stroke="#ffffff" stroke-width="1.8"></circle>
-                <text x="44" y="192" font-size="11" fill="#494949" font-family="Host Grotesk, sans-serif">JTR Utama &amp; Tiang TR</text>
-                <!-- Rantai SLTR hijau -->
+                <text x="44" y="192" font-size="11" fill="#494949" font-family="Host Grotesk, sans-serif">JTR &amp; Tiang TR</text>
                 <polyline points="132,168 122,120 156,82 204,76" fill="none" stroke="#0f6b3e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></polyline>
                 <polyline points="298,168 318,124 358,92" fill="none" stroke="#0f6b3e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></polyline>
-                <!-- Titik APP Hijau -->
                 <circle cx="122" cy="120" r="5.5" fill="#0f6b3e" stroke="#ffffff" stroke-width="1.5"></circle>
                 <circle cx="156" cy="82" r="5.5" fill="#0f6b3e" stroke="#ffffff" stroke-width="1.5"></circle>
                 <circle cx="204" cy="76" r="5.5" fill="#0f6b3e" stroke="#ffffff" stroke-width="1.5"></circle>
                 <circle cx="318" cy="124" r="5.5" fill="#0f6b3e" stroke="#ffffff" stroke-width="1.5"></circle>
                 <circle cx="358" cy="92" r="5.5" fill="#0f6b3e" stroke="#ffffff" stroke-width="1.5"></circle>
-                <text x="122" y="46" font-size="11" fill="#0f6b3e" font-family="Host Grotesk, sans-serif" font-weight="600">APP Hijau (Status: ADA) · 1 masuk, maks 1 keluar</text>
+                <text x="150" y="48" font-size="11" fill="#0f6b3e" font-family="Host Grotesk, sans-serif" font-weight="600">Semua APP hijau (ADA)</text>
               </svg>
-              <p class="diagram-caption">Setiap sambungan SLTR usulan disalin bersama SLTR asli ke layer keluaran sehingga siap diaudit dan diekspor.</p>
             </div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 3. Alur Kerja 4 Tahap -->
+    <!-- 3. Alur Kerja -->
     <section id="alur" class="band band-alt" aria-labelledby="alur-title">
       <div class="container">
         <div class="section-header">
-          <span class="section-index">02 · ALUR EKSEKUSI</span>
-          <h2 id="alur-title">Empat tahap pemrosesan dari berkas proyek ke grup hasil.</h2>
-          <p>Seluruh proses bekerja pada salinan memory layer bersatuan meter sehingga data asli FileGDB atau GeoPackage tidak pernah berubah.</p>
+          <span class="section-index">02 · ALUR</span>
+          <h2 id="alur-title">Empat langkah dari data mentah ke hasil bersih.</h2>
         </div>
 
         <ol class="process-list">
           <li class="process-step">
             <span class="step-number">01</span>
-            <h3>Pemetaan Layer &amp; UTM</h3>
-            <p>Ketik kode gardu (mis. <code>SBJ0045</code>) untuk mengisi kelima dropdown otomatis, lalu proyeksikan geometri ke zona UTM berbasis meter.</p>
+            <h3>Pilih Kode Gardu</h3>
+            <p>Ketik kode gardu untuk memuat lima layer sekaligus.</p>
           </li>
           <li class="process-step">
             <span class="step-number">02</span>
-            <h3>Validasi Kawasan Spasial</h3>
-            <p>Bangun poligon kawasan dari Gardu, APP, dan SLTR. Saring outlier &gt; 95 m dan tarik atau rekonstruksi JTR bila segmen lokal kosong.</p>
+            <h3>Saring Kawasan</h3>
+            <p>Bersihkan garis di luar area gardu dan lengkapi JTR.</p>
           </li>
           <li class="process-step">
             <span class="step-number">03</span>
-            <h3>Snapping &amp; Anti-Dangling</h3>
-            <p>Tutup celah jaringan tegangan rendah ke gardu dan tiang perantara sambil menahan lengkung tajam berbentuk V dan menyatukan cabang menggantung.</p>
+            <h3>Rapatkan JTR</h3>
+            <p>Sambung celah JTR dan ujung kabel menggantung ke gardu.</p>
           </li>
           <li class="process-step">
             <span class="step-number">04</span>
-            <h3>Auto-Tune ML &amp; Output</h3>
-            <p>Tala bobot <em>Logistic Regression</em> pada data aktif, sambung semua APP menjadi hijau tanpa menyilang, lalu terbitkan grup <code>&lt;KODE&gt;_done</code>.</p>
+            <h3>Hubungkan APP</h3>
+            <p>Bentuk jalur SLTR bebas silang di grup layer baru.</p>
           </li>
         </ol>
       </div>
     </section>
 
-    <!-- 4. Bukti Pengujian Terverifikasi & Pemeriksa Kesiapan -->
+    <!-- 4. Spesifikasi & Cek Cepat -->
     <section id="bukti" class="band" aria-labelledby="bukti-title">
       <div class="container">
         <div class="section-header">
-          <span class="section-index">03 · BUKTI TERVERIFIKASI</span>
-          <h2 id="bukti-title">Spesifikasi teknis dan hasil uji yang terukur.</h2>
-          <p>Angka berikut berasal langsung dari catatan pengujian repositori GeoConnect-AI serta log eksekusi PyQGIS pada QGIS 4.2.1.</p>
+          <span class="section-index">03 · SPESIFIKASI</span>
+          <h2 id="bukti-title">Spesifikasi ringkas &amp; cek paket.</h2>
         </div>
 
         <div class="evidence-layout">
@@ -1438,40 +1344,31 @@
             <table class="spec-table">
               <tbody>
                 <tr>
-                  <th>Suite Pengujian Otomatis</th>
-                  <td>67 dari 67 pengujian lulus (17 unit murni dan 50 integrasi PyQGIS serta SLTR berantai)</td>
+                  <th>Versi QGIS</th>
+                  <td>QGIS 3.28 LTR s.d. 4.2.1 (Windows, macOS, Linux)</td>
                 </tr>
                 <tr>
-                  <th>Validasi MASTER Nyata</th>
-                  <td>Kecocokan tepi tepat 178/189 (94,2%) pada kawasan contoh <code>SBJ0045</code> terhadap grup <code>MASTER</code></td>
+                  <th>Format Data</th>
+                  <td>FileGDB (<code>.gdb</code>), GeoPackage (<code>.gpkg</code>), QLR, Shapefile, CSV/XLSX</td>
                 </tr>
                 <tr>
-                  <th>Model Machine Learning</th>
-                  <td>L2-Regularized Logistic Regression Link-Prediction (akurasi uji 99,94% pada 8.438 pasangan, 178.906 sampel SLTR)</td>
+                  <th>Hasil Uji</th>
+                  <td>67/67 tes lulus · 94,2% sesuai MASTER · 99,94% akurasi sambung</td>
                 </tr>
                 <tr>
-                  <th>Kalibrasi Otomatis Lintas Data</th>
-                  <td>Penyesuaian P95/P99 kepadatan spasial dan 15 epoch <em>online fine-tuning</em> L2 warm-start pada SLTR eksisting</td>
-                </tr>
-                <tr>
-                  <th>Versi QGIS yang Didukung</th>
-                  <td>QGIS 3.28 LTR, QGIS 3.34 LTR, hingga QGIS 4.2.1 (Qt5 dan Qt6, Windows/macOS/Linux)</td>
-                </tr>
-                <tr>
-                  <th>Format Input &amp; Keluaran</th>
-                  <td>FileGDB (<code>.gdb</code>), GeoPackage (<code>.gpkg</code>), QLR, Shapefile, GeoJSON, serta laporan audit CSV/XLSX</td>
+                  <th>Keamanan Berkas</th>
+                  <td>Non-destruktif (disimpan ke grup layer baru <code>&lt;KODE&gt;_done</code>)</td>
                 </tr>
               </tbody>
             </table>
           </div>
 
           <aside class="checker-panel" aria-labelledby="checker-title">
-            <h3 id="checker-title">Pemeriksa Pemetaan Layer &amp; Manifes</h3>
-            <p>Uji pola nama layer yang dikenali plugin untuk kode gardu Anda atau periksa isi manifes <code>plugins.xml</code> dari rilis aktif.</p>
+            <h3 id="checker-title">Cek Nama Layer &amp; Manifes</h3>
 
             <form class="checker-form" id="form-checker" novalidate>
               <div>
-                <label class="field-label" for="input-kode-gardu">Kode gardu (huruf dan angka, mis. SBJ0045)</label>
+                <label class="field-label" for="input-kode-gardu">Kode gardu</label>
                 <input
                   class="text-input"
                   id="input-kode-gardu"
@@ -1483,8 +1380,8 @@
                 >
               </div>
               <div class="checker-actions">
-                <button type="submit" class="btn btn-primary" id="btn-simulasi">Simulasikan Pemetaan Layer</button>
-                <button type="button" class="btn btn-surface" id="btn-cek-manifest">Verifikasi Manifes plugins.xml</button>
+                <button type="submit" class="btn btn-primary" id="btn-simulasi">Cek Layer</button>
+                <button type="button" class="btn btn-surface" id="btn-cek-manifest">Cek plugins.xml</button>
                 <button type="button" class="btn btn-secondary" id="btn-reset-checker">Reset</button>
               </div>
             </form>
@@ -1496,41 +1393,40 @@
                   <line x1="12" y1="8" x2="12" y2="12"></line>
                   <line x1="12" y1="16" x2="12.01" y2="16"></line>
                 </svg>
-                <span>Belum ada simulasi atau verifikasi</span>
+                <span>Belum dicek</span>
               </div>
-              <p class="state-body">Masukkan kode gardu seperti <code>SBJ0045</code> lalu pilih Simulasikan Pemetaan Layer, atau pilih Verifikasi Manifes plugins.xml untuk memeriksa versi paket.</p>
+              <p class="state-body">Isi kode gardu lalu klik Cek Layer, atau klik Cek plugins.xml.</p>
             </div>
           </aside>
         </div>
       </div>
     </section>
 
-    <!-- 5. Pusat Unduhan dan Instalasi Resmi -->
+    <!-- 5. Pusat Unduhan -->
     <section id="unduh" class="band band-alt" aria-labelledby="unduh-title">
       <div class="container">
         <div class="section-header">
-          <span class="section-index">04 · UNDUHAN &amp; INSTALASI</span>
-          <h2 id="unduh-title">Unduh GeoConnect-AI v0.5.0 atau pasang via repositori QGIS.</h2>
-          <p>Gratis dan terbuka di bawah lisensi GNU GPL v2.0. Tidak perlu menginstal pustaka Python tambahan di luar QGIS Desktop.</p>
+          <span class="section-index">04 · UNDUHAN</span>
+          <h2 id="unduh-title">Pilih cara pasang di QGIS.</h2>
         </div>
 
         <div class="download-grid">
           <div class="release-panel">
-            <h3>Paket Rilis GeoConnect-AI v0.5.0</h3>
+            <h3>GeoConnect-AI v0.5.0</h3>
             <div class="release-meta-row">
-              <span>Berkas: <code>geoconnect_ai.zip</code> (111 KB)</span>
-              <span>Lisensi: GNU GPL v2.0</span>
-              <span>Target: QGIS 3.28 s.d. 4.99</span>
+              <span>111 KB</span>
+              <span>Lisensi GPL-2.0</span>
+              <span>QGIS 3.28+</span>
             </div>
 
             <div class="release-actions">
-              <a class="btn btn-primary" href="geoconnect_ai.zip" download>Unduh geoconnect_ai.zip (v0.5.0)</a>
-              <button type="button" class="btn btn-secondary" id="btn-auto-bundle">Unduh Bundel Otomatis Windows (.zip + .bat)</button>
-              <a class="btn btn-surface" href="Install-GeoConnect-AI.bat" download>Unduh Skrip .bat Saja</a>
+              <a class="btn btn-primary" href="geoconnect_ai.zip" download>Unduh geoconnect_ai.zip</a>
+              <button type="button" class="btn btn-secondary" id="btn-auto-bundle">Bundel Otomatis Windows (.zip + .bat)</button>
+              <a class="btn btn-surface" href="Install-GeoConnect-AI.bat" download>Skrip .bat Saja</a>
             </div>
 
             <div class="repo-box">
-              <label class="repo-label" for="repo-url-field">URL Custom Plugin Repository untuk QGIS Plugin Manager</label>
+              <label class="repo-label" for="repo-url-field">URL Repositori Plugin QGIS</label>
               <div class="repo-bar">
                 <input
                   class="text-input repo-url"
@@ -1539,31 +1435,30 @@
                   value="plugins.xml"
                   readonly
                 >
-                <button type="button" class="btn btn-secondary" id="btn-copy-repo">Salin URL Repositori</button>
+                <button type="button" class="btn btn-secondary" id="btn-copy-repo">Salin URL</button>
               </div>
               <div class="feedback-line" id="download-feedback" role="status" aria-live="polite">
-                Gunakan tombol salin untuk menempelkan alamat ke menu Settings &gt; Plugin Repositories di QGIS.
+                Tempel URL ini pada menu Plugins &gt; Settings &gt; Add di QGIS.
               </div>
             </div>
           </div>
 
           <div class="install-guides">
             <div class="guide-block">
-              <h3>Metode A: Pasang dari ZIP di QGIS (Windows, macOS, Linux)</h3>
-              <p>Buka QGIS, masuk ke <strong>Plugins &gt; Manage and Install Plugins &gt; Install from ZIP</strong>, pilih berkas <code>geoconnect_ai.zip</code> yang sudah diunduh, lalu klik <strong>Install Plugin</strong>.</p>
+              <h3>1. Lewat ZIP (Semua OS)</h3>
+              <p>Di QGIS buka <strong>Plugins &gt; Manage and Install Plugins &gt; Install from ZIP</strong>, pilih <code>geoconnect_ai.zip</code>, lalu klik <strong>Install Plugin</strong>.</p>
             </div>
 
             <div class="guide-block">
-              <h3>Metode B: Pemasang Otomatis Windows (.bat)</h3>
-              <p>Simpan <code>geoconnect_ai.zip</code> dan <code>Install-GeoConnect-AI.bat</code> pada folder yang sama, lalu jalankan berkas <code>.bat</code>. Skrip memeriksa instalasi QGIS (atau memasang via <code>winget</code> bila belum ada), mengekstrak ke profil <code>QGIS3</code> dan <code>QGIS4</code>, serta mengaktifkannya otomatis.</p>
+              <h3>2. Otomatis Windows (.bat)</h3>
+              <p>Letakkan <code>geoconnect_ai.zip</code> dan <code>Install-GeoConnect-AI.bat</code> di satu folder, lalu klik dua kali berkas <code>.bat</code>.</p>
             </div>
 
             <div class="guide-block">
-              <h3>Belum Punya QGIS Desktop?</h3>
-              <p>Unduh installer resmi QGIS Long Term Release (3.34 / 3.40) atau QGIS 4.x langsung dari situs proyek QGIS sebelum memasang plugin.</p>
+              <h3>Belum Ada QGIS?</h3>
+              <p>Pasang dulu QGIS Desktop resmi (disarankan versi LTR).</p>
               <div class="guide-links">
-                <a class="btn btn-secondary" href="https://qgis.org/download/" target="_blank" rel="noopener noreferrer">Unduh QGIS di qgis.org</a>
-                <a class="btn btn-surface" href="https://qgis.org/resources/installation-guide/" target="_blank" rel="noopener noreferrer">Panduan Instalasi QGIS</a>
+                <a class="btn btn-secondary" href="https://qgis.org/download/" target="_blank" rel="noopener noreferrer">Unduh QGIS Resmi</a>
               </div>
             </div>
           </div>
@@ -1571,89 +1466,65 @@
       </div>
     </section>
 
-    <!-- 6. Pertanyaan Umum Teknis -->
+    <!-- 6. FAQ -->
     <section id="faq" class="band" aria-labelledby="faq-title">
       <div class="container faq-layout">
         <div class="section-header" style="margin-bottom: 0;">
-          <span class="section-index">05 · TANYA JAWAB</span>
-          <h2 id="faq-title">Pertanyaan teknis seputar penggunaan di data proyek baru.</h2>
-          <p>Klik pertanyaan untuk membuka rinciannya. Anda dapat membuka beberapa jawaban secara bersamaan untuk membandingkan langkah.</p>
+          <span class="section-index">05 · FAQ</span>
+          <h2 id="faq-title">Pertanyaan umum.</h2>
         </div>
 
         <div class="faq-list">
           <details class="faq-item">
             <summary>
-              <span>Apakah plugin ini mengubah berkas FileGDB (.gdb) atau GeoPackage asli saya?</span>
+              <span>Apakah berkas .gdb atau .gpkg asli saya ikut berubah?</span>
               <span class="faq-icon" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Tidak. GeoConnect-AI selalu menyalin fitur ke memory layer baru dalam grup <code>&lt;KODE&gt;_done</code> pada kanvas QGIS sehingga berkas sumber <code>.gdb</code>, <code>.gpkg</code>, <code>.qlr</code>, atau <code>.shp</code> tetap utuh.</p>
+              <p>Tidak, seluruh hasil dibuat di memory layer baru sehingga berkas asli tetap aman.</p>
             </div>
           </details>
 
           <details class="faq-item">
             <summary>
-              <span>Apakah perlu menjalankan pip install untuk modul Machine Learning?</span>
+              <span>Perlu install Python atau library tambahan?</span>
               <span class="faq-icon" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Tidak perlu. Seluruh inferensi dan <em>online fine-tuning</em> Logistic Regression, grafik jaringan, serta validasi kawasan ditulis memakai Python standar dan API PyQGIS bawaan QGIS Desktop tanpa dependensi luar.</p>
+              <p>Tidak perlu, semua fitur langsung berjalan memakai Python bawaan QGIS.</p>
             </div>
           </details>
 
           <details class="faq-item">
             <summary>
-              <span>Bagaimana plugin menyesuaikan diri jika struktur dan kerapatan data daerah baru berbeda?</span>
+              <span>Bisa dipakai pada data daerah atau gardu lain?</span>
               <span class="faq-icon" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Sebelum menyambungkan APP baru, modul <code>auto_tune_ml_runtime</code> membaca sebaran jarak SLTR dan kepadatan tiang setempat, menyesuaikan ambang <code>P95</code>/<code>P99</code> secara dinamis, dan melakukan 15 epoch <em>online fine-tuning</em> apabila tersedia minimal 10 segmen SLTR eksisting.</p>
+              <p>Bisa, plugin otomatis menyesuaikan jarak sambungan dengan kerapatan jaringan di proyek Anda.</p>
             </div>
           </details>
 
           <details class="faq-item">
             <summary>
-              <span>Bagaimana jika gardu di kawasan tertentu belum memiliki jalur JTR atau JTR meluber ke gardu lain?</span>
+              <span>Apakah hasilnya bisa dibuka di ArcGIS?</span>
               <span class="faq-icon" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Plugin membentuk poligon kawasan spasial dari posisi Gardu, APP, dan SLTR setempat. Segmen nyasar lebih dari 95 m di luar batas disaring, dan bila JTR kosong, plugin mengambil JTR fisik di grup <code>MASTER</code> atau merekonstruksi tulang punggung JTR melalui algoritma Prim minimum spanning tree.</p>
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary>
-              <span>Apakah plugin GeoConnect-AI dapat dipasang langsung di ArcGIS Pro atau ArcMap?</span>
-              <span class="faq-icon" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-answer">
-              <p>Tidak secara langsung karena plugin dibangun memakai API PyQGIS dan antarmuka Qt QGIS. Namun Anda dapat membuka FileGDB (<code>.gdb</code>) dari ArcGIS di QGIS, merapikan topologinya dengan GeoConnect-AI, lalu menyimpan kembali layer dari grup hasil ke GeoPackage, Shapefile, atau FileGDB untuk dibuka kembali di ArcGIS atau diekspor ke PSS SINCAL.</p>
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary>
-              <span>Bagaimana cara memperbarui dari versi lama ke GeoConnect-AI v0.5.0?</span>
-              <span class="faq-icon" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-answer">
-              <p>Unduh <code>geoconnect_ai.zip</code> versi v0.5.0 di halaman ini lalu pasang ulang lewat tab <strong>Install from ZIP</strong> di Plugin Manager QGIS, atau jalankan ulang <code>Install-GeoConnect-AI.bat</code> yang otomatis menimpa folder plugin pada profil <code>QGIS3</code> dan <code>QGIS4</code>.</p>
+              <p>Plugin berjalan di QGIS, namun layer hasilnya bisa disimpan ke GeoPackage atau Shapefile untuk dibuka di ArcGIS.</p>
             </div>
           </details>
         </div>
       </div>
     </section>
 
-    <!-- 7. Closing Banner Kontras Balik -->
+    <!-- 7. Closing -->
     <section class="closing-band" aria-labelledby="closing-title">
       <div class="container closing-row">
-        <div class="closing-copy">
-          <h2 id="closing-title">Siap merapikan topologi jaringan sebelum ekspor ke PSS SINCAL?</h2>
-          <p>Pasang GeoConnect-AI v0.5.0 di QGIS 3 atau QGIS 4 dalam satu langkah dan periksa seluruh hasil sambungan pada layer non-destruktif.</p>
-        </div>
+        <h2 id="closing-title">Mulai rapikan jaringan di QGIS sekarang.</h2>
         <div class="closing-actions">
-          <a class="btn btn-inverse-primary" href="geoconnect_ai.zip" download>Unduh geoconnect_ai.zip v0.5.0</a>
-          <a class="btn btn-inverse-outline" href="https://github.com/pln-uid-kaltimtara/geoconnect-ai" target="_blank" rel="noopener noreferrer">Buka Repositori GitHub</a>
+          <a class="btn btn-inverse-primary" href="geoconnect_ai.zip" download>Unduh geoconnect_ai.zip</a>
+          <a class="btn btn-inverse-outline" href="https://github.com/redoomp4/Geo-Connect-Ai" target="_blank" rel="noopener noreferrer">Repositori GitHub</a>
         </div>
       </div>
     </section>
@@ -1668,43 +1539,41 @@
             <img src="icon.png" alt="" width="28" height="28">
             <span>GeoConnect-AI</span>
           </a>
-          <p>Dikembangkan oleh Tim Kerja Praktik Mahasiswa pada PT PLN (Persero) UID Kalimantan Timur dan Utara untuk otomatisasi topologi JTR, SLTR, APP, dan Gardu di QGIS.</p>
+          <p>Plugin QGIS otomatisasi topologi jaringan rendah PT PLN UID Kaltimtara.</p>
         </div>
 
         <div class="footer-col">
-          <h3>Berkas Rilis</h3>
+          <h3>Rilis</h3>
           <ul>
-            <li><a href="geoconnect_ai.zip" download>geoconnect_ai.zip (v0.5.0)</a></li>
+            <li><a href="geoconnect_ai.zip" download>geoconnect_ai.zip</a></li>
             <li><a href="Install-GeoConnect-AI.bat" download>Install-GeoConnect-AI.bat</a></li>
-            <li><a href="plugins.xml">Manifes plugins.xml</a></li>
+            <li><a href="plugins.xml">plugins.xml</a></li>
           </ul>
         </div>
 
         <div class="footer-col">
-          <h3>Bagian Halaman</h3>
+          <h3>Navigasi</h3>
           <ul>
-            <li><a href="#fitur">Kemampuan Inti</a></li>
-            <li><a href="#alur">Alur Eksekusi</a></li>
-            <li><a href="#bukti">Bukti Pengujian</a></li>
-            <li><a href="#unduh">Pusat Unduhan</a></li>
-            <li><a href="#faq">Tanya Jawab</a></li>
+            <li><a href="#fitur">Fitur</a></li>
+            <li><a href="#alur">Alur</a></li>
+            <li><a href="#bukti">Spesifikasi</a></li>
+            <li><a href="#unduh">Unduhan</a></li>
+            <li><a href="#faq">FAQ</a></li>
           </ul>
         </div>
 
         <div class="footer-col">
-          <h3>Sumber &amp; Ekosistem</h3>
+          <h3>Tautan</h3>
           <ul>
-            <li><a href="https://github.com/pln-uid-kaltimtara/geoconnect-ai" target="_blank" rel="noopener noreferrer">Repositori GitHub</a></li>
-            <li><a href="https://github.com/pln-uid-kaltimtara/geoconnect-ai/issues" target="_blank" rel="noopener noreferrer">Pelacak Isu &amp; Masukan</a></li>
-            <li><a href="https://qgis.org/download/" target="_blank" rel="noopener noreferrer">Unduhan Resmi QGIS</a></li>
-            <li><a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt" target="_blank" rel="noopener noreferrer">Lisensi GNU GPL v2.0</a></li>
+            <li><a href="https://github.com/redoomp4/Geo-Connect-Ai" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://github.com/redoomp4/Geo-Connect-Ai/issues" target="_blank" rel="noopener noreferrer">Laporkan Isu</a></li>
+            <li><a href="https://qgis.org/download/" target="_blank" rel="noopener noreferrer">QGIS Resmi</a></li>
           </ul>
         </div>
       </div>
 
       <div class="footer-bottom">
-        <span>GeoConnect-AI v0.5.0 · Lisensi GNU GPL v2.0 · PT PLN (Persero) UID Kalimantan Timur dan Utara</span>
-        <span>Catatan: seluruh berkas unduhan berasal langsung dari paket distribusi lokal proyek.</span>
+        <span>GeoConnect-AI v0.5.0 · GPL-2.0 · PT PLN (Persero) UID Kaltimtara</span>
       </div>
     </div>
   </footer>
@@ -1735,7 +1604,7 @@
         repoInput.value = fullRepoUrl;
       }
 
-      /* Navigasi seluler dengan penutupan tombol Escape */
+      /* Navigasi seluler dengan penutupan Escape */
       function setMenuOpen(open) {
         if (!btnMenu || !mobileDrawer) return;
         btnMenu.setAttribute("aria-expanded", open ? "true" : "false");
@@ -1763,7 +1632,7 @@
         });
       }
 
-      /* Fungsi unduh berkas dan pesan status */
+      /* Unduh bundel & salin URL */
       function triggerDownload(url, filename) {
         var a = document.createElement("a");
         a.href = url;
@@ -1810,7 +1679,7 @@
               triggerDownload("Install-GeoConnect-AI.bat", "Install-GeoConnect-AI.bat");
             }, 300);
           }
-          setDownloadFeedback("Berhasil memicu unduhan geoconnect_ai.zip dan Install-GeoConnect-AI.bat. Jalankan berkas .bat dari folder yang sama.", "is-ok");
+          setDownloadFeedback("Mengunduh geoconnect_ai.zip dan Install-GeoConnect-AI.bat.", "is-ok");
         });
       }
 
@@ -1819,21 +1688,21 @@
           var textToCopy = repoInput.value;
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(textToCopy).then(function () {
-              setDownloadFeedback("URL repositori berhasil disalin ke papan klip: " + textToCopy, "is-ok");
+              setDownloadFeedback("URL tersalin: " + textToCopy, "is-ok");
             }, function () {
               repoInput.focus();
               repoInput.select();
-              setDownloadFeedback("Akses papan klip ditolak browser. Teks URL sudah dipilih agar bisa disalin manual (Ctrl+C).", "is-warn");
+              setDownloadFeedback("Clipboard diblokir. Teks dipilih, tekan Ctrl+C.", "is-warn");
             });
           } else {
             repoInput.focus();
             repoInput.select();
-            setDownloadFeedback("Papan klip otomatis tidak tersedia. Teks URL sudah dipilih untuk disalin manual (Ctrl+C).", "is-warn");
+            setDownloadFeedback("Teks dipilih, tekan Ctrl+C untuk menyalin.", "is-warn");
           }
         });
       }
 
-      /* Pemeriksa Pemetaan Layer & Manifes (Empty, Loading, Error, Success) */
+      /* Cek Layer & Manifes (Empty, Loading, Error, Success) */
       function escapeHtml(str) {
         return String(str)
           .replace(/&/g, "&amp;")
@@ -1867,8 +1736,8 @@
           if (!raw) {
             renderCheckerState(
               "error",
-              "Kode gardu belum diisi",
-              "Masukkan minimal 3 karakter alfanumerik (contoh: <code>SBJ0045</code> atau <code>SBJ0140</code>) sebelum menyimulasikan pemetaan layer."
+              "Kode kosong",
+              "Isi minimal 3 huruf/angka seperti <code>SBJ0045</code>."
             );
             inputKodeGardu.focus();
             return;
@@ -1876,82 +1745,68 @@
           if (!/^[A-Z0-9_-]{3,24}$/.test(raw)) {
             renderCheckerState(
               "error",
-              "Format kode gardu tidak valid",
-              "Gunakan hanya huruf, angka, garis bawah, atau tanda hubung sepanjang 3 sampai 24 karakter tanpa spasi (contoh: <code>SBJ0045</code>)."
+              "Format salah",
+              "Gunakan huruf atau angka tanpa spasi (contoh: <code>SBJ0045</code>)."
             );
             inputKodeGardu.focus();
             return;
           }
 
           var layersHtml =
-            '<p style="margin:0;">Pola layer masukan &amp; hasil yang dikenali otomatis di GeoConnect-AI:</p>' +
             '<ul class="mapping-list">' +
             '<li><span>Gardu</span><span>' + escapeHtml(raw) + '_GARDU / TRAFO</span></li>' +
             '<li><span>APP</span><span>' + escapeHtml(raw) + '_APP / PELANGGAN</span></li>' +
             '<li><span>Tiang TR</span><span>' + escapeHtml(raw) + '_TIANG</span></li>' +
-            '<li><span>JTR</span><span>' + escapeHtml(raw) + '_JTR (atau tarik dari MASTER)</span></li>' +
+            '<li><span>JTR</span><span>' + escapeHtml(raw) + '_JTR / MASTER</span></li>' +
             '<li><span>SLTR</span><span>' + escapeHtml(raw) + '_SLTR / SLTR_P</span></li>' +
-            '<li><span>Grup Output</span><span>' + escapeHtml(raw) + '_done</span></li>' +
+            '<li><span>Output</span><span>' + escapeHtml(raw) + '_done</span></li>' +
             '</ul>';
-          renderCheckerState("success", "Pemetaan siap untuk kawasan " + raw, layersHtml);
+          renderCheckerState("success", "Pola layer " + raw + " siap", layersHtml);
         });
       }
 
       if (btnCekManifest) {
         btnCekManifest.addEventListener("click", function () {
-          renderCheckerState(
-            "loading",
-            "Memeriksa manifes plugins.xml",
-            "Sedang mengambil berkas manifes <code>plugins.xml</code> dari paket distribusi aktif..."
-          );
+          renderCheckerState("loading", "Memuat", "Membaca berkas <code>plugins.xml</code>...");
 
           if (!window.fetch) {
             renderCheckerState(
               "error",
-              "Browser tidak mendukung Fetch API",
-              "Buka tautan <a href=\"plugins.xml\">plugins.xml</a> secara langsung untuk melihat isi manifes."
+              "Fetch tidak didukung",
+              "Buka tautan <a href=\"plugins.xml\">plugins.xml</a> langsung."
             );
             return;
           }
 
           fetch("plugins.xml", { cache: "no-store" })
             .then(function (resp) {
-              if (!resp.ok) {
-                throw new Error("Status HTTP " + resp.status);
-              }
+              if (!resp.ok) throw new Error("HTTP " + resp.status);
               return resp.text();
             })
             .then(function (xmlText) {
-              var parser = new DOMParser();
-              var doc = parser.parseFromString(xmlText, "application/xml");
+              var doc = new DOMParser().parseFromString(xmlText, "application/xml");
               var pluginEl = doc.querySelector("pyqgis_plugin");
-              if (!pluginEl) {
-                throw new Error("Struktur elemen pyqgis_plugin tidak ditemukan.");
-              }
+              if (!pluginEl) throw new Error("Elemen pyqgis_plugin tidak ditemukan.");
               var name = pluginEl.getAttribute("name") || "GeoConnect-AI";
               var version = (doc.querySelector("version") && doc.querySelector("version").textContent) || pluginEl.getAttribute("version") || "-";
               var qgisMin = (doc.querySelector("qgis_minimum_version") && doc.querySelector("qgis_minimum_version").textContent) || "-";
               var qgisMax = (doc.querySelector("qgis_maximum_version") && doc.querySelector("qgis_maximum_version").textContent) || "-";
               var fileName = (doc.querySelector("file_name") && doc.querySelector("file_name").textContent) || "geoconnect_ai.zip";
-              var updateDate = (doc.querySelector("update_date") && doc.querySelector("update_date").textContent) || "-";
 
               var detailHtml =
                 '<ul class="mapping-list">' +
-                '<li><span>Nama Plugin</span><span>' + escapeHtml(name) + '</span></li>' +
-                '<li><span>Versi Manifes</span><span>' + escapeHtml(version) + '</span></li>' +
-                '<li><span>Batas QGIS</span><span>' + escapeHtml(qgisMin) + ' s.d. ' + escapeHtml(qgisMax) + '</span></li>' +
-                '<li><span>Arsip Paket</span><span>' + escapeHtml(fileName) + '</span></li>' +
-                '<li><span>Pembaruan</span><span>' + escapeHtml(updateDate) + '</span></li>' +
+                '<li><span>Plugin</span><span>' + escapeHtml(name) + '</span></li>' +
+                '<li><span>Versi</span><span>' + escapeHtml(version) + '</span></li>' +
+                '<li><span>QGIS</span><span>' + escapeHtml(qgisMin) + ' s.d. ' + escapeHtml(qgisMax) + '</span></li>' +
+                '<li><span>Arsip</span><span>' + escapeHtml(fileName) + '</span></li>' +
                 '</ul>';
-              renderCheckerState("success", "Manifes plugins.xml terbaca valid", detailHtml);
+              renderCheckerState("success", "Manifes valid", detailHtml);
             })
-            .catch(function (err) {
+            .catch(function () {
               renderCheckerState(
                 "error",
-                "Gagal membaca manifes via fetch",
-                "Kemungkinan halaman dibuka lewat protokol lokal <code>file://</code> yang memblokir permintaan XML (detail: " +
-                  escapeHtml(err && err.message ? err.message : "akses diblokir") +
-                  "). Jalankan via server HTTP (mis. <code>python -m http.server</code>) atau buka <a href=\"plugins.xml\">plugins.xml</a> langsung."
+                "Gagal membaca XML",
+                "Tidak bisa membaca XML dari mode file lokal. Buka lewat server HTTP atau klik <a href=\"plugins.xml\">plugins.xml</a> di bawah."
               );
             });
         });
@@ -1962,8 +1817,8 @@
           inputKodeGardu.value = "";
           renderCheckerState(
             "",
-            "Belum ada simulasi atau verifikasi",
-            "Masukkan kode gardu seperti <code>SBJ0045</code> lalu pilih Simulasikan Pemetaan Layer, atau pilih Verifikasi Manifes plugins.xml untuk memeriksa versi paket."
+            "Belum dicek",
+            "Isi kode gardu lalu klik Cek Layer, atau klik Cek plugins.xml."
           );
           inputKodeGardu.focus();
         });
