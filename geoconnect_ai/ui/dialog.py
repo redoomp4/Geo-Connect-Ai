@@ -420,6 +420,7 @@ class GeoConnectAIDialog(QDialog):
         self.is_running = False
         self.cancel_requested = False
         self.hasil_pipeline = None
+        self.last_source_dir: Optional[str] = None
 
         self.setWindowTitle("GeoConnect-AI — Otomatisasi Topologi Jaringan APP-SLTR-JTR-Gardu")
         self.resize(1120, 860)
@@ -480,11 +481,11 @@ class GeoConnectAIDialog(QDialog):
 
         lbl_kode = QLabel("Kode Gardu / Filter Cepat (Auto-Select Layer)", gb_layer)
         self.txt_filter_kode = QLineEdit(gb_layer)
-        self.txt_filter_kode.setPlaceholderText("Contoh: SBJ0056 (otomatis pilih 5 layer)")
+        self.txt_filter_kode.setPlaceholderText("Contoh: GD001 (otomatis pilih 5 layer)")
         self.txt_filter_kode.setClearButtonEnabled(True)
         self.txt_filter_kode.setMinimumHeight(24)
         self.txt_filter_kode.setToolTip(
-            "Ketik kode gardu atau nama grup/layer (misal SBJ0056) untuk memilih otomatis Layer Gardu, APP, Tiang, JTR, dan SLTR."
+            "Ketik kode gardu atau nama grup/layer (misal GD001) untuk memilih otomatis Layer Gardu, APP, Tiang, JTR, dan SLTR."
         )
         self.txt_filter_kode.textChanged.connect(self._filter_layer_dengan_kode)
         self.txt_filter_kode.returnPressed.connect(
@@ -558,7 +559,7 @@ class GeoConnectAIDialog(QDialog):
         sumber_btn_row = QHBoxLayout()
         self.btn_muat_folder = QPushButton("Muat Folder / GDB...", gb_layer)
         self.btn_muat_folder.setMinimumHeight(25)
-        self.btn_muat_folder.setToolTip("Pilih folder dataset (.gdb/.gpkg/.shp/.geojson, mis. MyProject1.gdb atau SBJ0045) untuk memuat otomatis layer dengan simbol PLN")
+        self.btn_muat_folder.setToolTip("Pilih folder dataset (.gdb/.gpkg/.shp/.geojson) untuk memuat otomatis layer dengan simbol PLN")
         self.btn_muat_folder.clicked.connect(self._muat_dataset_folder)
 
         self.btn_muat_tabel = QPushButton("Muat dari Excel/CSV...", gb_layer)
@@ -1062,9 +1063,9 @@ class GeoConnectAIDialog(QDialog):
 
     def _muat_dataset_folder(self):
         """Memuat berkas spasial (.gdb / .gpkg / .shp / .geojson) beserta simbol PLN ke QGIS."""
-        default_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "SBJ0045"))
+        default_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
         if not os.path.exists(default_dir):
-            default_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+            default_dir = os.path.expanduser("~")
 
         folder_path = QFileDialog.getExistingDirectory(
             self,
@@ -1073,8 +1074,9 @@ class GeoConnectAIDialog(QDialog):
         )
         if not folder_path:
             return
+        self.last_source_dir = folder_path
 
-        # Deteksi jika pengguna memilih folder .gdb langsung atau folder pembungkus MyProject1.gdb/MyProject1.gdb
+        # Deteksi jika pengguna memilih folder .gdb langsung atau folder pembungkus dataset .gdb
         gdb_dir = None
         if folder_path.lower().endswith(".gdb"):
             nested = os.path.join(folder_path, os.path.basename(folder_path))
@@ -1176,6 +1178,7 @@ class GeoConnectAIDialog(QDialog):
         )
         if not file_path:
             return
+        self.last_source_dir = os.path.dirname(os.path.abspath(file_path))
 
         sheets = baca_sheets_excel_csv(file_path)
         if not sheets:
@@ -1476,6 +1479,18 @@ class GeoConnectAIDialog(QDialog):
         config.proses_layer_group = self.chk_group.isChecked()
         config.sltr_berantai = self.chk_sltr_berantai.isChecked()
         config.sltr_bercabang = True
+        config.simpan_permanen = True
+
+        # Simpan permanen di folder proyek QGIS jika ada, atau folder dataset sumber terakhir
+        prj_obj = QgsProject.instance()
+        prj_file_aktif = (prj_obj.fileName() or "").strip() if prj_obj else ""
+        if prj_file_aktif:
+            config.folder_output_permanen = os.path.dirname(os.path.abspath(prj_file_aktif))
+        elif getattr(self, "last_source_dir", None):
+            base_src = os.path.abspath(self.last_source_dir)
+            if base_src.lower().endswith(".gdb"):
+                base_src = os.path.dirname(base_src)
+            config.folder_output_permanen = base_src
 
         self.is_running = True
         self.cancel_requested = False
@@ -1513,11 +1528,34 @@ class GeoConnectAIDialog(QDialog):
             app_total = r.get("app_total", 0)
             app_final = r.get("app_tersambung_final", r.get("app_ada", 0))
             usulan_count = r.get("sltr_usulan_dibuat", 0)
-            status_teks = f"Status: Proses selesai — {app_final}/{app_total} APP tersambung SLTR Final (Hijau)"
+            gpkg_saved = getattr(hasil, "path_gpkg_tersimpan", None) or r.get("path_gpkg_tersimpan")
+
+            proyek_tersimpan = False
+            prj_obj = QgsProject.instance()
+            if prj_obj is not None:
+                if (prj_obj.fileName() or "").strip():
+                    try:
+                        proyek_tersimpan = bool(prj_obj.write())
+                    except Exception:
+                        proyek_tersimpan = False
+                if not proyek_tersimpan and hasattr(prj_obj, "setDirty"):
+                    prj_obj.setDirty(True)
+
+            status_teks = f"Status: Selesai — {app_final}/{app_total} APP hijau"
+            if gpkg_saved:
+                status_teks += f" (Tersimpan permanen: {os.path.basename(gpkg_saved)})"
             self.lbl_status.setText(status_teks)
             self.lbl_status.setStyleSheet("font-weight: 500; color: #059669; font-size: 11px;")
-            self._catat_log("Selesai. Siap untuk ditinjau dan diekspor.", "SUCCESS")
+            self._catat_log("Selesai. Layer & simbologi tersimpan permanen.", "SUCCESS")
             self.kanvas_preview.set_hasil(hasil, layer_gardu=config.layer_gardu)
+
+            info_simpan = ""
+            if gpkg_saved:
+                info_simpan += f"\n- Berkas GeoPackage Permanen:\n  {gpkg_saved}"
+            if proyek_tersimpan:
+                info_simpan += f"\n- Proyek QGIS diperbarui otomatis ({os.path.basename(prj_obj.fileName())})."
+            else:
+                info_simpan += "\n- Tekan Ctrl+S di QGIS jika ingin menyimpan tata letak proyek (.qgz) untuk sesi berikutnya."
 
             QMessageBox.information(
                 self,
@@ -1525,8 +1563,9 @@ class GeoConnectAIDialog(QDialog):
                 f"Proses otomatisasi topologi berhasil diselesaikan!\n\n"
                 f"- Ujung JTR Final Ter-snap: {r.get('jtr_snapped', 0)}\n"
                 f"- APP Tersambung SLTR Final (Hijau): {app_final}/{app_total}\n"
-                f"- SLTR Final (Asli + Usulan): {r.get('sltr_asli_disalin', 0) + usulan_count}\n\n"
-                f"Hasil telah ditampilkan di kanvas QGIS dalam grup '{hasil.nama_grup_hasil or 'master_done'}'.",
+                f"- SLTR Final (Asli + Usulan): {r.get('sltr_asli_disalin', 0) + usulan_count}\n"
+                f"- Grup Layer Kanvas: '{hasil.nama_grup_hasil or 'master_done'}'"
+                f"{info_simpan}",
             )
         else:
             if self.cancel_requested:

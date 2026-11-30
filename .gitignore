@@ -13,21 +13,38 @@ __pycache__/
 
 # Antigravity agent
 .antigravity.toml
+.agent/
 
 # OS files
 Thumbs.db
 .DS_Store
 
-# Build artifacts (ZIP di root bisa di-rebuild via tools/buat_zip.py)
+# Build artifacts & root duplicate assets (gunakan docs/geoconnect_ai.zip untuk rilis web)
 /geoconnect_ai.zip
+/geoconnect-ai-ui-mockup.png
 !docs/geoconnect_ai.zip
+!docs/*.png
 
-# QGIS symbology database (lokal)
+# QGIS local outputs & symbology database
 symbology-style.db
+geoconnect_hasil/
+GeoConnect_Hasil/
+*.qgz~
+*.qgs~
 
-# Data internal / rahasia (DILARANG di-push ke publik - UU PDP & NDA)
+# Data internal, dataset uji, & dokumen kerja privat (TIDAK dipublikasikan ke repo)
 *.gdb/
 *.gdb.zip
-MyProject1.gdb*
-SBJ0045/
-.agent/
+*.gpkg
+*.qlr
+MyProject1*
+SBJ*/
+sbj*/
+*SBJ*
+data_uji*
+dataset_uji*
+ASSUMPTIONS.md
+detail.md
+design.md
+anti-slop/
+scratch/

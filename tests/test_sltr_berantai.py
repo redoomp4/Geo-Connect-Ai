@@ -56,9 +56,10 @@ class TestSLTRBerantai(unittest.TestCase):
         cls.lyr_jtr = QgsVectorLayer(os.path.join(cls.sbj_dir, "SBJ0045_JTR.gpkg"), "JTR", "ogr")
         cls.lyr_app = QgsVectorLayer(os.path.join(cls.sbj_dir, "SBJ0045_APP1.gpkg"), "APP", "ogr")
         cls.lyr_tiang = QgsVectorLayer(os.path.join(cls.sbj_dir, "SBJ0045_TIANG.gpkg"), "TIANG", "ogr")
+        cls._sbj_tersedia = bool(cls.lyr_gardu.isValid() and cls.lyr_jtr.isValid() and cls.lyr_app.isValid())
 
         # Siapkan CRS kerja (meter) dan transformasi fitur seperti di pipeline asli
-        cls.crs_kerja = tentukan_crs_kerja(cls.lyr_jtr, cls.lyr_gardu, cls.lyr_app)
+        cls.crs_kerja = tentukan_crs_kerja(cls.lyr_jtr, cls.lyr_gardu, cls.lyr_app) if cls._sbj_tersedia else QgsCoordinateReferenceSystem("EPSG:32750")
 
         def _salin_ke_crs(lyr, jenis):
             val = validasi_data(lyr, jenis)
@@ -88,6 +89,10 @@ class TestSLTRBerantai(unittest.TestCase):
         if not cls.jtr_aktif:
             cls.jtr_aktif = jtr_snapped
 
+    def _require_sbj0045(self):
+        if not self._sbj_tersedia:
+            self.skipTest("Berkas dataset lokal SBJ0045/*.gpkg tidak tersedia.")
+
     def _verifikasi_aturan_dosen(self, hasil):
         """Memastikan setiap APP maksimal 2 garis (1 input, maks 1 output)."""
         for aid, deg in hasil.degree_app.items():
@@ -97,6 +102,7 @@ class TestSLTRBerantai(unittest.TestCase):
 
     def test_mode_spasial_murni_sbj0045(self):
         """Tanpa atribut deret sekalipun, SLTR berantai harus rapi dan degree <= 2."""
+        self._require_sbj0045()
         hasil = buat_sltr_berantai(
             daftar_app=self.app_list,
             daftar_jaringan_aktif=self.jtr_aktif,
@@ -121,6 +127,7 @@ class TestSLTRBerantai(unittest.TestCase):
 
     def test_mode_hybrid_atribut_dan_spasial_sbj0045(self):
         """Mode hybrid memakai atribut TIANG_TR & DERET_PELANGGAN lalu spasial untuk sisa."""
+        self._require_sbj0045()
         hasil = buat_sltr_berantai(
             daftar_app=self.app_list,
             daftar_jaringan_aktif=self.jtr_aktif,
@@ -156,6 +163,7 @@ class TestSLTRBerantai(unittest.TestCase):
 
     def test_default_kalibrasi_gdb_sbj0045(self):
         """Uji coba memakai parameter hasil kalibrasi MyProject1.gdb tanpa override."""
+        self._require_sbj0045()
         hasil = buat_sltr_berantai(
             daftar_app=self.app_list,
             daftar_jaringan_aktif=self.jtr_aktif,
@@ -174,6 +182,7 @@ class TestSLTRBerantai(unittest.TestCase):
 
     def test_pipeline_end_to_end_sltr_berantai_sbj0045(self):
         """Uji pipeline penuh dengan opsi sltr_berantai=True dan tanpa layer_sltr."""
+        self._require_sbj0045()
         cfg = PipelineConfig(
             layer_gardu=self.lyr_gardu,
             layer_jtr=self.lyr_jtr,
@@ -218,6 +227,7 @@ class TestSLTRBerantai(unittest.TestCase):
 
     def test_validasi_ground_truth_dan_cakupan_penuh_sbj0045(self):
         """Tuning multi-pass P95->P99 harus menjangkau >= 185/189 APP di SBJ0045 dengan degree <= 2."""
+        self._require_sbj0045()
         hasil = buat_sltr_berantai(
             daftar_app=self.app_list,
             daftar_jaringan_aktif=self.jtr_aktif,
@@ -282,6 +292,7 @@ class TestSLTRBerantai(unittest.TestCase):
 
     def test_model_ml_link_prediction_valid(self):
         """Pastikan bobot ML terkalibrasi, akurat >= 85%, dan skor ML terisi di layer hasil."""
+        self._require_sbj0045()
         params = muat_parameter_terkalibrasi()
         model_ml = params.get("model_ml", {})
         ev = model_ml.get("evaluasi", {})
@@ -315,6 +326,7 @@ class TestSLTRBerantai(unittest.TestCase):
 
     def test_pipeline_sltr_berantai_dengan_layer_sltr_terisi(self):
         """Regresi screenshot user: walau Layer SLTR ikut terpilih, SLTR Berantai tetap ter-generate (189 fitur)."""
+        self._require_sbj0045()
         lyr_sltr = QgsVectorLayer(
             os.path.join(self.sbj_dir, "SBJ0045_SLTR.gpkg"), "SBJ0045_SLTR", "ogr"
         )
@@ -1065,6 +1077,7 @@ class TestSLTRBerantai(unittest.TestCase):
 
     def test_mode_bercabang_pola_master_sbj0045(self):
         """Mode AI bercabang berurutan harus menyamai >= 90% edge SLTR DATA MASTER SBJ0045 dan 100% APP tersambung."""
+        self._require_sbj0045()
         import math
         lyr_sltr_master = QgsVectorLayer(
             os.path.join(self.sbj_dir, "SBJ0045_SLTR.gpkg"), "SBJ0045_SLTR", "ogr"
@@ -1115,6 +1128,7 @@ class TestSLTRBerantai(unittest.TestCase):
 
     def test_semua_app_menjadi_hijau_dan_tersambung_sltr_final(self):
         """Semua titik APP wajib berstatus ADA (simbol Hijau tunggal) dan tersambung ke SLTR Final."""
+        self._require_sbj0045()
         from qgis.core import QgsSingleSymbolRenderer
         cfg = PipelineConfig(
             layer_gardu=self.lyr_gardu,

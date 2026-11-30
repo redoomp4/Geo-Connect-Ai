@@ -53,6 +53,8 @@ class PipelineConfig:
     proses_layer_group: bool = True
     sltr_berantai: bool = False
     sltr_bercabang: bool = True
+    simpan_permanen: bool = False
+    folder_output_permanen: Optional[str] = None
 
 
 @dataclass
@@ -71,6 +73,7 @@ class HasilPipeline:
     layer_gardu_hasil: Optional[Any] = None
     layer_tiang_hasil: Optional[Any] = None
     nama_grup_hasil: Optional[str] = None
+    path_gpkg_tersimpan: Optional[str] = None
 
     ringkasan: Dict[str, Any] = field(default_factory=dict)
     data_bermasalah: List[Dict[str, Any]] = field(default_factory=list)

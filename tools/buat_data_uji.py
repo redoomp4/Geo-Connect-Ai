@@ -1,7 +1,7 @@
-"""Skrip pembantu untuk membuat berkas GeoPackage data uji sintetis (Balikpapan).
+"""Skrip pembantu untuk membuat berkas GeoPackage data uji sintetis.
 
-Menghasilkan berkas `data_uji_balikpapan.gpkg` yang memuat layer Gardu, JTR, dan APP
-dengan berbagai skenario kerusakan jaringan untuk pengujian fungsional dan demonstrasi.
+Menghasilkan berkas `dataset_uji.gpkg` lokal yang memuat layer Gardu, JTR, dan APP
+dengan berbagai skenario kerusakan jaringan untuk pengujian fungsional.
 """
 
 import os
@@ -25,7 +25,7 @@ def main():
 
     try:
         output_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-        output_gpkg = os.path.join(output_dir, "data_uji_balikpapan.gpkg")
+        output_gpkg = os.path.join(output_dir, "dataset_uji.gpkg")
 
         if os.path.exists(output_gpkg):
             os.remove(output_gpkg)

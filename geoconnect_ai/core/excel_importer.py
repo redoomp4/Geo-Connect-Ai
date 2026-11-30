@@ -2,7 +2,7 @@
 
 Mendukung dua pola utama data PLN di lapangan:
 1. Format ekspor SINCAL multi-sheet (`Node`, `Line`, `TwoWindingTransformer`, `Load`),
-   seperti `SBJ0055.xlsx` -> otomatis membentuk 5 layer bersimbol (Gardu, APP, Tiang, JTR, SLTR).
+   seperti `GD001.xlsx` -> otomatis membentuk 5 layer bersimbol (Gardu, APP, Tiang, JTR, SLTR).
 2. Format tabel koordinat tim lapangan / ekspor MASTER (satu sheet atau banyak sheet)
    dengan deteksi kolom koordinat (LAT/LONG/X/Y/WKT), pemisahan jenis aset
    (Gardu, Tiang, APP, JTR, SLTR), dan penerapan simbol PLN otomatis.
@@ -259,7 +259,7 @@ def deteksi_peran_dari_kolom_master(headers: List[str]) -> Optional[str]:
 
 
 def is_format_sincal(sheets: Dict[str, Tuple[List[str], List[Tuple[Any, ...]]]]) -> bool:
-    """Memeriksa apakah workbook Excel merupakan format multi-sheet SINCAL (seperti SBJ0055.xlsx)."""
+    """Memeriksa apakah workbook Excel merupakan format multi-sheet SINCAL (seperti GD001.xlsx)."""
     low_map = {k.lower(): v for k, v in sheets.items()}
     if "node" not in low_map or "line" not in low_map:
         return False
@@ -374,7 +374,7 @@ def impor_sincal_dari_sheets(
     nama_dasar: str,
     crs_override: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Mengimpor workbook format SINCAL (seperti SBJ0055.xlsx) ke layer GARDU, APP, TIANG, JTR, SLTR."""
+    """Mengimpor workbook format SINCAL (seperti GD001.xlsx) ke layer GARDU, APP, TIANG, JTR, SLTR."""
     low_map = {k.lower(): v for k, v in sheets.items()}
     node_headers, node_rows = low_map["node"]
     line_headers, line_rows = low_map["line"]

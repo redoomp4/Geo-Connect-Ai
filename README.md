@@ -58,7 +58,7 @@ Anda memiliki 2 pilihan untuk mengunduh plugin:
 
 * **Opsi A (Paling Praktis): Unduh Berkas ZIP Langsung**
   Unduh berkas `geoconnect_ai.zip` dari repositori ini:
-  👉 [geoconnect_ai.zip](https://github.com/redoomp4/Geo-Connect-Ai/raw/main/geoconnect_ai.zip)
+  👉 [geoconnect_ai.zip](https://github.com/redoomp4/Geo-Connect-Ai/raw/main/docs/geoconnect_ai.zip)
 * **Opsi B: Meng-clone Repositori (Bagi Pengembang / Mahasiswa)**
   ```bash
   git clone https://github.com/redoomp4/Geo-Connect-Ai.git
@@ -129,7 +129,7 @@ Untuk menguji apakah plugin berfungsi dengan baik, gunakan data uji bawaan yang 
 1. **Buka Project Baru di QGIS**:
    Buka QGIS dengan project kosong.
 2. **Muat Data Uji Jaringan**:
-   * Ambil berkas **`data_uji_balikpapan.gpkg`** dari repositori.
+   * Jalankan `tools/buat_data_uji.py` untuk menghasilkan berkas **`dataset_uji.gpkg`** lokal.
    * *Drag and drop* (seret) file tersebut ke dalam Map Canvas QGIS.
    * Centang dan masukkan semua layer: `gardu`, `jtr`, `sltr`, dan `app`.
 3. **Buka Dialog GeoConnect-AI**:
@@ -215,12 +215,9 @@ Geo-Connect AI/
 │   └── data_sintetis.py           # Generator data jaringan sintetis
 ├── tools/                         # Utilitas pengembang
 │   ├── buat_zip.py                # Skrip otomatisasi build paket ZIP plugin
-│   ├── buat_data_uji.py           # Generator dataset uji data_uji_balikpapan.gpkg
+│   ├── buat_data_uji.py           # Generator dataset uji sintetis (.gpkg)
 │   ├── benchmark.py               # Pengujian performa skala 1K s.d. 10K objek
 │   └── run_qgis.bat               # Runner skrip berbasis lingkungan QGIS Windows
-├── data_uji_balikpapan.gpkg       # Dataset uji coba simulasi Balikpapan
-├── geoconnect_ai.zip              # Paket instalasi siap pasang
-├── ASSUMPTIONS.md                 # Dokumentasi keputusan teknis & asumsi
 └── README.md                      # Dokumentasi lengkap panduan pengguna
 ```
 

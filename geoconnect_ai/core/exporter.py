@@ -216,3 +216,105 @@ def ekspor_semua_hasil(
             hasil_ekspor[nama] = (sukses, msg)
 
     return hasil_ekspor
+
+
+def simpan_dan_muat_permanen_gpkg(
+    daftar_entri: List[Tuple[str, str, str, Any, Optional[Any]]],
+    gpkg_path: str,
+    crs_target: Optional[Any] = None,
+) -> Tuple[Dict[str, Any], Optional[str]]:
+    """Menyimpan layer memory ke berkas GeoPackage permanen lalu memuatnya kembali sebagai layer OGR.
+
+    Args:
+        daftar_entri: Daftar tuple `(kunci, nama_tabel, nama_tampil, layer_mem, fungsi_style)`.
+        gpkg_path: Path tujuan berkas `.gpkg`.
+        crs_target: CRS opsional untuk transformasi saat penulisan.
+
+    Returns:
+        Tuple `(peta_layer_ogr, pesan_error)`: `peta_layer_ogr` memetakan `kunci -> QgsVectorLayer("ogr")`.
+    """
+    if QgsVectorFileWriter is None or QgsVectorLayer is None:
+        return {}, "QgsVectorFileWriter atau QgsVectorLayer tidak tersedia."
+
+    entri_valid = [
+        (k, tbl, tampil, lyr, fn)
+        for k, tbl, tampil, lyr, fn in daftar_entri
+        if lyr is not None and hasattr(lyr, "isValid") and lyr.isValid()
+    ]
+    if not entri_valid:
+        return {}, "Tidak ada layer valid untuk disimpan permanen."
+
+    abs_gpkg = os.path.abspath(gpkg_path)
+    parent_dir = os.path.dirname(abs_gpkg)
+    if parent_dir:
+        os.makedirs(parent_dir, exist_ok=True)
+
+    # Hapus berkas GPKG lama dengan nama sama agar tabel bersih dan tidak gagal overwrite
+    for ext_samping in ("", "-wal", "-shm"):
+        p_hapus = abs_gpkg + ext_samping
+        if os.path.exists(p_hapus):
+            try:
+                os.remove(p_hapus)
+            except OSError:
+                pass
+
+    transform_context = QgsProject.instance().transformContext() if QgsProject else None
+    hasil_layers: Dict[str, Any] = {}
+    action_enum = getattr(QgsVectorFileWriter, "ActionOnExistingFile", None)
+    act_overwrite_file = getattr(action_enum, "CreateOrOverwriteFile", 0)
+    act_overwrite_layer = getattr(action_enum, "CreateOrOverwriteLayer", 1)
+
+    for idx_e, (kunci, nama_tabel, nama_tampil, layer_mem, fungsi_style) in enumerate(entri_valid):
+        try:
+            options = QgsVectorFileWriter.SaveVectorOptions()
+            options.driverName = "GPKG"
+            options.fileEncoding = "UTF-8"
+            options.layerName = nama_tabel
+            if transform_context is not None:
+                options.transformContext = transform_context
+            if crs_target is not None and hasattr(layer_mem, "crs") and crs_target != layer_mem.crs():
+                try:
+                    from qgis.core import QgsCoordinateTransform
+                    options.ct = QgsCoordinateTransform(layer_mem.crs(), crs_target, QgsProject.instance())
+                except Exception:
+                    pass
+            options.actionOnExistingFile = (
+                act_overwrite_file if idx_e == 0 else act_overwrite_layer
+            )
+
+            ret = QgsVectorFileWriter.writeAsVectorFormatV3(
+                layer_mem,
+                abs_gpkg,
+                transform_context,
+                options,
+            )
+            err_code = ret[0] if isinstance(ret, (tuple, list)) else ret
+            err_msg = ret[1] if isinstance(ret, (tuple, list)) and len(ret) > 1 else ""
+            is_no_error = (err_code == 0) or (
+                hasattr(QgsVectorFileWriter, "WriterError")
+                and err_code == getattr(QgsVectorFileWriter.WriterError, "NoError", 0)
+            )
+            if not is_no_error:
+                return {}, f"Gagal menulis tabel '{nama_tabel}' ke GPKG: {err_msg} (Kode: {err_code})"
+
+            lyr_disk = QgsVectorLayer(f"{abs_gpkg}|layername={nama_tabel}", nama_tampil, "ogr")
+            if lyr_disk is None or not lyr_disk.isValid():
+                return {}, f"Gagal memuat ulang layer disk '{nama_tabel}' dari {abs_gpkg}"
+
+            if fungsi_style is not None:
+                try:
+                    fungsi_style(lyr_disk)
+                except Exception:
+                    pass
+            try:
+                if hasattr(lyr_disk, "saveStyleToDatabaseV2"):
+                    lyr_disk.saveStyleToDatabaseV2(nama_tabel, "GeoConnect-AI", True, "")
+                else:
+                    lyr_disk.saveStyleToDatabase(nama_tabel, "GeoConnect-AI", True, "")
+            except Exception:
+                pass
+            hasil_layers[kunci] = lyr_disk
+        except Exception as exc:
+            return {}, f"Kesalahan saat menyimpan '{nama_tabel}' ke GPKG: {exc}"
+
+    return hasil_layers, None

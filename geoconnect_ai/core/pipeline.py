@@ -7,6 +7,8 @@ Mendukung callback progres, pembatalan (cancellation), dan logging aman.
 """
 
 import math
+import os
+import re
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -54,13 +56,14 @@ from .graph_builder import (
     cari_connected_components,
     tandai_komponen_aktif,
 )
+from .exporter import simpan_dan_muat_permanen_gpkg
 from .kawasan import (
     ambil_jtr_dan_tiang_kawasan_dari_master,
     bangun_geometri_kawasan,
     rekonstruksi_jtr_dari_kawasan,
     saring_fitur_kawasan,
 )
-from .layer_group import kelompokkan_layer, tentukan_nama_master
+from .layer_group import hapus_grup_hasil_lama, kelompokkan_layer, tentukan_nama_master
 from .snapping import (
     auto_snap_jtr_ke_gardu,
     rapatkan_celah_jtr,
@@ -444,6 +447,41 @@ def _ambil_nilai_kolom(fitur: Any, nama_kolom: str, default: Any = "") -> Any:
         return default
     val = fitur.attribute(idx)
     return default if val is None else val
+
+
+def _tentukan_folder_output_permanen(
+    config: PipelineConfig,
+    daftar_layer: List[Any],
+) -> str:
+    """Menentukan direktori aman untuk menyimpan GeoPackage hasil `<nama_master>_done.gpkg`."""
+    kandidat_dir = (getattr(config, "folder_output_permanen", None) or "").strip()
+    if kandidat_dir:
+        return os.path.join(os.path.abspath(kandidat_dir), "geoconnect_hasil")
+
+    if QgsProject is not None:
+        try:
+            prj_file = (QgsProject.instance().fileName() or "").strip()
+            if prj_file:
+                return os.path.join(os.path.dirname(os.path.abspath(prj_file)), "geoconnect_hasil")
+        except Exception:
+            pass
+
+    for lyr in daftar_layer:
+        if lyr is None or not hasattr(lyr, "providerType"):
+            continue
+        try:
+            if lyr.providerType() == "ogr" and hasattr(lyr, "source"):
+                src = (lyr.source() or "").split("|")[0].strip()
+                if src and os.path.exists(src):
+                    parent = os.path.dirname(os.path.abspath(src))
+                    if parent.lower().endswith(".gdb") or ".gdb" in os.path.basename(parent).lower():
+                        parent = os.path.dirname(parent)
+                    if os.path.isdir(parent):
+                        return os.path.join(parent, "geoconnect_hasil")
+        except Exception:
+            continue
+
+    return os.path.join(os.path.expanduser("~"), "GeoConnect_Hasil")
 
 
 def sinkronkan_tjunction_jtr_sltr(
@@ -1493,7 +1531,67 @@ def jalankan_pipeline(
                     log_cb,
                 )
 
-        if config.proses_styling:
+        nama_master = tentukan_nama_master([
+            config.layer_gardu,
+            config.layer_jtr,
+            config.layer_sltr,
+            config.layer_app,
+            config.layer_tiang,
+        ])
+
+        path_gpkg_tersimpan = None
+        if bool(getattr(config, "simpan_permanen", False)) or bool(getattr(config, "folder_output_permanen", None)):
+            if config.proses_layer_group:
+                hapus_grup_hasil_lama(nama_master=nama_master)
+            folder_out = _tentukan_folder_output_permanen(
+                config,
+                [
+                    config.layer_gardu,
+                    config.layer_jtr,
+                    config.layer_sltr,
+                    config.layer_app,
+                    config.layer_tiang,
+                ],
+            )
+            slug_master = re.sub(r"[^A-Za-z0-9._-]+", "_", nama_master).strip("_") or "GeoConnect_AI"
+            gpkg_path = os.path.join(folder_out, f"{slug_master}_done.gpkg")
+            entri_permanen = [
+                ("app", "APP_Anomali", "APP Anomali", hasil.layer_app_anomali, terapkan_style_app_anomali if config.proses_styling else None),
+                ("tiang", "Tiang_TR", "Tiang TR", hasil.layer_tiang_hasil, terapkan_style_tiang if config.proses_styling else None),
+                ("gardu", "Gardu_Distribusi", "Gardu Distribusi", hasil.layer_gardu_hasil, terapkan_style_gardu if config.proses_styling else None),
+                ("sltr", "SLTR_Final", "SLTR Final", hasil.layer_sltr_usulan, terapkan_style_sltr_usulan if config.proses_styling else None),
+                ("jtr", "JTR_Final", "JTR Final", hasil.layer_jtr_snapped, terapkan_style_jtr_snapping if config.proses_styling else None),
+                ("dangling", "Penyambungan_Dangling", "Penyambungan Dangling", hasil.layer_dangling, terapkan_style_dangling if config.proses_styling else None),
+            ]
+            peta_ogr, err_gpkg = simpan_dan_muat_permanen_gpkg(entri_permanen, gpkg_path)
+            if peta_ogr and err_gpkg is None:
+                if "app" in peta_ogr:
+                    hasil.layer_app_anomali = peta_ogr["app"]
+                if "tiang" in peta_ogr:
+                    hasil.layer_tiang_hasil = peta_ogr["tiang"]
+                if "gardu" in peta_ogr:
+                    hasil.layer_gardu_hasil = peta_ogr["gardu"]
+                if "sltr" in peta_ogr:
+                    hasil.layer_sltr_usulan = peta_ogr["sltr"]
+                if "jtr" in peta_ogr:
+                    hasil.layer_jtr_snapped = peta_ogr["jtr"]
+                if "dangling" in peta_ogr:
+                    hasil.layer_dangling = peta_ogr["dangling"]
+                path_gpkg_tersimpan = gpkg_path
+                hasil.path_gpkg_tersimpan = gpkg_path
+                log_pesan(
+                    f"Hasil topologi & simbologi disimpan permanen ke disk: {gpkg_path}",
+                    "SUCCESS",
+                    log_cb,
+                )
+            elif err_gpkg:
+                log_pesan(
+                    f"Peringatan penyimpanan permanen GPKG ({err_gpkg}); hasil tetap aktif di memory layer.",
+                    "WARNING",
+                    log_cb,
+                )
+
+        if config.proses_styling and path_gpkg_tersimpan is None:
             update_progress(90, "Tahap 8/8: Menerapkan styling visual tematik...")
             if hasil.layer_app_anomali:
                 terapkan_style_app_anomali(hasil.layer_app_anomali)
@@ -1507,15 +1605,10 @@ def jalankan_pipeline(
                 terapkan_style_gardu(hasil.layer_gardu_hasil)
             if hasil.layer_tiang_hasil:
                 terapkan_style_tiang(hasil.layer_tiang_hasil)
+        elif config.proses_styling:
+            update_progress(90, "Tahap 8/8: Menerapkan styling visual tematik...")
 
         if config.proses_layer_group:
-            nama_master = tentukan_nama_master([
-                config.layer_gardu,
-                config.layer_jtr,
-                config.layer_sltr,
-                config.layer_app,
-                config.layer_tiang,
-            ])
             grup = kelompokkan_layer(
                 layer_jtr_snapped=hasil.layer_jtr_snapped,
                 layer_dangling=hasil.layer_dangling,
@@ -1553,6 +1646,7 @@ def jalankan_pipeline(
             "jtr_master_diambil": jtr_master_jml,
             "jtr_rekonstruksi_kawasan": jtr_rekonstruksi_jml,
             "ml_tuning_mode": ml_tuning_mode,
+            "path_gpkg_tersimpan": path_gpkg_tersimpan,
         }
         hasil.sukses = True
 

@@ -103,15 +103,18 @@ def prediksi_probabilitas_ml(
     cos_arah: float,
     skor_atribut: float,
     model_ml: Optional[Dict[str, Any]] = None,
+    skala_jarak_m: float = 100.0,
 ) -> float:
     """Menghitung probabilitas sambungan ML Logistic Regression sigma(w^T x + b)."""
     if model_ml is None:
         model_ml = muat_parameter_terkalibrasi().get("model_ml", {})
     weights = model_ml.get("weights", [-1.198871, -0.72259, 0.800034, 4.725991])
     bias = float(model_ml.get("bias", -2.439496))
+    skala_efektif = float(model_ml.get("skala_jarak_m", skala_jarak_m) or 100.0)
+    skala_efektif = max(skala_efektif, 25.0)
 
     x = [
-        min(max(jarak_m, 0.0) / 100.0, 2.5),
+        min(max(jarak_m, 0.0) / skala_efektif, 2.5),
         min(max(jarak_m, 0.0) / (max(jarak_sumber_m, 0.0) + 1.0), 3.0),
         max(-1.0, min(1.0, cos_arah)),
         max(0.0, min(1.0, skor_atribut)),
@@ -252,11 +255,12 @@ def auto_tune_ml_runtime(
 
     semua_pt = [it["pt"] for it in app_items] + [it["pt"] for it in ex_items]
     d_nn: List[float] = []
-    if 2 <= len(semua_pt) <= 5000:
+    if len(semua_pt) >= 2:
+        pts_sample = semua_pt if len(semua_pt) <= 3000 else semua_pt[:: max(1, len(semua_pt) // 3000)]
         grid_pt: Dict[Tuple[int, int], List[int]] = defaultdict(list)
-        for idx_p, pt in enumerate(semua_pt):
+        for idx_p, pt in enumerate(pts_sample):
             grid_pt[(int(pt[0] // 25.0), int(pt[1] // 25.0))].append(idx_p)
-        for idx_p, pt in enumerate(semua_pt):
+        for idx_p, pt in enumerate(pts_sample):
             gx, gy = int(pt[0] // 25.0), int(pt[1] // 25.0)
             best_d = float("inf")
             for r in (1, 3):
@@ -264,13 +268,13 @@ def auto_tune_ml_runtime(
                     for dy in range(-r, r + 1):
                         for cand in grid_pt.get((gx + dx, gy + dy), ()):
                             if cand != idx_p:
-                                d = _jarak_euclid(pt, semua_pt[cand])
+                                d = _jarak_euclid(pt, pts_sample[cand])
                                 if d < best_d:
                                     best_d = d
                 if math.isfinite(best_d):
                     break
             if not math.isfinite(best_d):
-                for cand, pt_c in enumerate(semua_pt):
+                for cand, pt_c in enumerate(pts_sample):
                     if cand != idx_p:
                         d = _jarak_euclid(pt, pt_c)
                         if d < best_d:
@@ -330,6 +334,10 @@ def auto_tune_ml_runtime(
     tuned_model = dict(base_model)
     tuned_model["weights"] = [round(w, 6) for w in weights]
     tuned_model["bias"] = round(bias, 6)
+    if len(len_asli) < 10 and max(p95_lokal, p95_src) > 0:
+        tuned_model["skala_jarak_m"] = round(max(100.0, min(max(p95_lokal, p95_src) * 1.25, 220.0)), 2)
+    else:
+        tuned_model["skala_jarak_m"] = 100.0
 
     return {
         "maks_jarak_sumber_m": round(tuned_sumber, 2),
@@ -899,8 +907,12 @@ def buat_sltr_berantai(
         params["p99_bentangan_m"] = tuned["p99_bentangan_m"]
         if sumber_default:
             maks_jarak_sumber_m = tuned["maks_jarak_sumber_m"]
+        elif adaptive_rescue:
+            maks_jarak_sumber_m = max(float(maks_jarak_sumber_m), tuned["maks_jarak_sumber_m"])
         if antar_default:
             maks_jarak_antar_app_m = tuned["maks_jarak_antar_app_m"]
+        elif adaptive_rescue:
+            maks_jarak_antar_app_m = max(float(maks_jarak_antar_app_m), tuned["maks_jarak_antar_app_m"])
 
         def _kandidat_tetangga(pt_curr: Tuple[float, float], radius_m: float):
             if idx_sisa is not None and QgsRectangle is not None:
@@ -976,6 +988,33 @@ def buat_sltr_berantai(
             def _jalankan_tree_pass(radius_src: float, radius_hop: float, ketat: bool):
                 nonlocal seq_t
                 pq_tree.clear()
+                seg_grid: Dict[Tuple[int, int], List[Tuple[Tuple[float, float], Tuple[float, float]]]] = defaultdict(list)
+
+                def _catat_segmen_grid(pa: Tuple[float, float], pb: Tuple[float, float]):
+                    x0, x1 = int(min(pa[0], pb[0]) // 25.0), int(max(pa[0], pb[0]) // 25.0)
+                    y0, y1 = int(min(pa[1], pb[1]) // 25.0), int(max(pa[1], pb[1]) // 25.0)
+                    for gx in range(x0, x1 + 1):
+                        for gy in range(y0, y1 + 1):
+                            seg_grid[(gx, gy)].append((pa, pb))
+
+                def _ada_silang_segmen(pa: Tuple[float, float], pb: Tuple[float, float]) -> bool:
+                    x0, x1 = int(min(pa[0], pb[0]) // 25.0), int(max(pa[0], pb[0]) // 25.0)
+                    y0, y1 = int(min(pa[1], pb[1]) // 25.0), int(max(pa[1], pb[1]) // 25.0)
+                    for gx in range(x0, x1 + 1):
+                        for gy in range(y0, y1 + 1):
+                            for qa, qb in seg_grid.get((gx, gy), ()):
+                                if _segmen_berpotongan(pa, pb, qa, qb):
+                                    return True
+                    return False
+
+                for seg_d in hasil.detail_segmen:
+                    pass
+                for fb in fitur_baru:
+                    gb = fb.geometry() if hasattr(fb, "geometry") else None
+                    for plb in ekstrak_daftar_polyline(gb):
+                        if len(plb) >= 2:
+                            _catat_segmen_grid((plb[0].x(), plb[0].y()), (plb[-1].x(), plb[-1].y()))
+
                 # Dari node APP deret=1 atau sudah dikunjungi
                 for uid in list(visited_idx):
                     u_it = map_sisa.get(uid)
@@ -997,10 +1036,17 @@ def buat_sltr_berantai(
                         seq_t += 1
                         heapq.heappush(pq_tree, (c_s, s_d, seq_t, None, s_id, s_pt, v_it, 1, "ATRIBUT_DERET" if deret_1 else "SPASIAL_BERCABANG_ML"))
 
+                ditunda_silang: Set[Tuple[str, int]] = set()
                 while pq_tree and unvisited:
                     cost_e, d_raw, _, u_it, u_id, u_pt, v_it, der_k, m_e = heapq.heappop(pq_tree)
                     vid = v_it["idx"]
                     if vid not in unvisited:
+                        continue
+                    kunci_cand = (str(u_id), vid)
+                    if m_e != "ATRIBUT_DERET" and kunci_cand not in ditunda_silang and _ada_silang_segmen(u_pt, v_it["pt"]):
+                        ditunda_silang.add(kunci_cand)
+                        seq_t += 1
+                        heapq.heappush(pq_tree, (cost_e * 2.6 + 15.0, d_raw, seq_t, u_it, u_id, u_pt, v_it, der_k, m_e))
                         continue
                     unvisited.remove(vid)
                     visited_idx.add(vid)
@@ -1014,6 +1060,7 @@ def buat_sltr_berantai(
                     cos_a = hitung_keselarasan_arah(pt_prev, u_pt, v_it["pt"])
                     prob_ml = prediksi_probabilitas_ml(d_raw, d_v_src, cos_a, 1.0 if m_e == "ATRIBUT_DERET" else 0.5, model_ml)
                     _tambah_segmen(u_id, u_pt, v_it, der_k, m_e, skor_ml=prob_ml)
+                    _catat_segmen_grid(u_pt, v_it["pt"])
                     _push_cabang_tree(v_it, v_it["id_app"], v_it["pt"], der_k, radius_hop, ketat, True)
 
             _jalankan_tree_pass(max(maks_jarak_sumber_m, 60.0), max(maks_jarak_antar_app_m, 150.0), ketat=True)

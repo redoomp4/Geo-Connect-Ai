@@ -1,7 +1,7 @@
 """Modul pengelompokan layer hasil ke dalam QgsLayerTreeGroup.
 
 Menyusun layer hasil ke dalam grup bernama sesuai data master + akhiran '_done'
-(contoh: layer master 'SBJ0045_APP1', 'SBJ0045_JTR', ... -> grup 'SBJ0045_done')
+(contoh: layer master 'GD001_APP1', 'GD001_JTR', ... -> grup 'GD001_done')
 di posisi teratas layer tree tanpa mengganggu layer atau grup lain milik pengguna.
 """
 
@@ -27,8 +27,8 @@ NAMA_MASTER_DEFAULT = "GeoConnect-AI"
 def tentukan_nama_master(layer_sumber: List[Any]) -> str:
     """Menentukan nama data master dari nama layer-layer sumber.
 
-    Mengambil awalan (prefix) bersama dari nama layer sumber, misalnya
-    'SBJ0045_APP1', 'SBJ0045_JTR', 'SBJ0045_GARDU' -> 'SBJ0045'.
+        Mengambil awalan (prefix) bersama dari nama layer sumber, misalnya
+    'GD001_APP1', 'GD001_JTR', 'GD001_GARDU' -> 'GD001'.
     Jika tidak ada awalan bersama yang berarti, gunakan nama layer pertama.
 
     Args:
@@ -52,7 +52,7 @@ def tentukan_nama_master(layer_sumber: List[Any]) -> str:
         return nama_list[0].strip(" _-.") or NAMA_MASTER_DEFAULT
 
     prefix = os.path.commonprefix(nama_list)
-    # Potong di pemisah terakhir agar tidak berhenti di tengah kata (mis. 'SBJ0045_A')
+    # Potong di pemisah terakhir agar tidak berhenti di tengah kata (mis. 'GD001_A')
     if not all(n == prefix or n[len(prefix):len(prefix) + 1] in "_- ." for n in nama_list):
         posisi = max(prefix.rfind(c) for c in "_- .")
         prefix = prefix[:posisi] if posisi > 0 else ""
@@ -64,16 +64,28 @@ def tentukan_nama_master(layer_sumber: List[Any]) -> str:
 
 
 def _hapus_grup_lama(root: Any, prj: Any, nama_group: str) -> None:
-    """Menghapus grup hasil sebelumnya dengan nama sama (hanya layer memory hasil plugin)."""
+    """Menghapus grup hasil sebelumnya dengan nama sama beserta seluruh layer di dalamnya."""
     lama = root.findGroup(nama_group) if hasattr(root, "findGroup") else None
     while lama is not None:
         for node in lama.findLayers():
             lyr = node.layer()
-            if lyr is not None and lyr.providerType() == "memory":
+            if lyr is not None:
                 prj.removeMapLayer(lyr.id())
         parent = lama.parent() or root
         parent.removeChildNode(lama)
         lama = root.findGroup(nama_group)
+
+
+def hapus_grup_hasil_lama(project: Optional[Any] = None, nama_master: Optional[str] = None) -> None:
+    """Melepas grup hasil `<nama_master>_done` lama agar file GPKG tidak terkunci."""
+    prj = project or (QgsProject.instance() if QgsProject else None)
+    if prj is None:
+        return
+    root = prj.layerTreeRoot()
+    if root is None:
+        return
+    master = (nama_master or "").strip() or NAMA_MASTER_DEFAULT
+    _hapus_grup_lama(root, prj, f"{master}{AKHIRAN_GRUP}")
 
 
 def kelompokkan_layer(

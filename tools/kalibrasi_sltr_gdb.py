@@ -2,8 +2,8 @@
 
 Mengekstrak parameter statistik jaringan SLTR eksisting PLN serta melatih
 model Supervised Machine Learning (Logistic Regression L2-Regularized)
-langsung dari dataset `MyProject1.gdb.zip`, lalu menyimpan bobot dan metrik
-evaluasinya ke `geoconnect_ai/core/sltr_params.json`.
+dari dataset File Geodatabase (`.gdb` / `.gdb.zip`) via `--gdb <path>`,
+lalu menyimpan bobot dan metrik evaluasinya ke `geoconnect_ai/core/sltr_params.json`.
 """
 
 import json
@@ -93,7 +93,7 @@ def _abaikan_kolom_kecuali(lyr, keep_fields, ignore_geom=False):
 
 
 def _prefix_wilayah(kode_gardu):
-    """Mengekstrak awalan kode wilayah/penyulang 2-4 huruf dari kode gardu (mis. 'SBJ', 'RDS', 'KRO')."""
+    """Mengekstrak awalan kode wilayah/penyulang 2-4 huruf dari kode gardu (mis. 'GD', 'PL', 'TR')."""
     s = re.sub(r"^GD\s+", "", str(kode_gardu or "").strip().upper())
     m = re.match(r"^([A-Z]{2,4})", s)
     return m.group(1) if m else "LAINNYA"
@@ -387,7 +387,7 @@ def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_tar
     f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
 
     eval_per_wilayah = {}
-    for w_pref, (wtp, wfp, wtn, wfn) in sorted(stat_wilayah.items()):
+    for idx, (_, (wtp, wfp, wtn, wfn)) in enumerate(sorted(stat_wilayah.items()), 1):
         wn = wtp + wfp + wtn + wfn
         if wn < 5:
             continue
@@ -395,7 +395,7 @@ def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_tar
         wprec = wtp / max(wtp + wfp, 1)
         wrec = wtp / max(wtp + wfn, 1)
         wf1 = (2 * wprec * wrec / (wprec + wrec)) if (wprec + wrec) > 0 else 0.0
-        eval_per_wilayah[w_pref] = {
+        eval_per_wilayah[f"WIL_{idx:02d}"] = {
             "sampel_val": wn,
             "accuracy": round(wacc, 4),
             "f1_score": round(wf1, 4),
@@ -431,16 +431,14 @@ def jalankan_kalibrasi(
 ):
     t0 = time.time()
     if gdb_path is None:
-        for alt in (
-            os.path.join("MyProject1.gdb", "MyProject1.gdb"),
-            "MyProject1.gdb",
-            "MyProject1.gdb.zip",
-        ):
-            if os.path.exists(alt):
+        for alt in sorted(os.listdir(".")):
+            if alt.lower().endswith((".gdb", ".gdb.zip")) and os.path.exists(alt):
                 gdb_path = alt
                 break
     if not gdb_path or not os.path.exists(gdb_path):
-        raise FileNotFoundError(f"File GDB tidak ditemukan: {gdb_path}")
+        raise FileNotFoundError(
+            f"File GDB tidak ditemukan: {gdb_path}. Berikan path via argumen --gdb <path_gdb>."
+        )
 
     temp_dir = None
     open_path = gdb_path
@@ -453,13 +451,14 @@ def jalankan_kalibrasi(
         print(f"Mengekstrak {gdb_path} sementara untuk pembacaan cepat...")
         with zipfile.ZipFile(gdb_path, "r") as zf:
             zf.extractall(temp_dir)
-        open_path = os.path.join(temp_dir, "MyProject1.gdb")
+        inner_gdbs = [d for d in os.listdir(temp_dir) if d.lower().endswith(".gdb")]
+        open_path = os.path.join(temp_dir, inner_gdbs[0]) if inner_gdbs else temp_dir
 
     try:
         if mode_cepat and os.path.exists(output_json):
             with open(output_json, "r", encoding="utf-8") as f:
                 params = json.load(f)
-            print("Mode cepat: menggunakan statistik GDB tersimpan & melatih model ML langsung dari MyProject1.gdb.zip...")
+            print("Mode cepat: menggunakan statistik GDB tersimpan & melatih model ML dari dataset GDB...")
         else:
             panjang_semua = []
             panjang_deret_1 = []
@@ -549,7 +548,7 @@ def jalankan_kalibrasi(
                 },
             }
 
-        # Latih model Supervised ML langsung dari sampel fitur MyProject1.gdb
+        # Latih model Supervised ML langsung dari sampel fitur GDB
         params["model_ml"] = latih_model_ml_link_gdb(open_path, params_statistik=params)
     finally:
         if temp_dir and os.path.exists(temp_dir):
@@ -567,6 +566,11 @@ def jalankan_kalibrasi(
 
 
 if __name__ == "__main__":
-    jalankan_kalibrasi(mode_cepat=("--cepat" in sys.argv))
+    arg_gdb = None
+    if "--gdb" in sys.argv:
+        pos_g = sys.argv.index("--gdb")
+        if pos_g + 1 < len(sys.argv):
+            arg_gdb = sys.argv[pos_g + 1]
+    jalankan_kalibrasi(gdb_path=arg_gdb, mode_cepat=("--cepat" in sys.argv))
     sys.stdout.flush()
     os._exit(0)

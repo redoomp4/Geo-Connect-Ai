@@ -701,8 +701,8 @@ class TestDatasetAsliSBJ0045(unittest.TestCase):
         self.sbj_dir = os.path.abspath(
             os.path.join(os.path.dirname(__file__), "..", "SBJ0045")
         )
-        if not os.path.exists(self.sbj_dir):
-            self.skipTest("Folder dataset SBJ0045 tidak ditemukan.")
+        if not os.path.exists(os.path.join(self.sbj_dir, "SBJ0045_GARDU.gpkg")):
+            self.skipTest("Berkas dataset lokal SBJ0045/*.gpkg tidak tersedia.")
 
         self.lyr_gardu = QgsVectorLayer(
             os.path.join(self.sbj_dir, "SBJ0045_GARDU.gpkg"), "SBJ0045_GARDU", "ogr"
@@ -1222,6 +1222,138 @@ class TestKawasanSpasial(unittest.TestCase):
             self.assertGreater(geom_141.distance(self._pt_utm_ke_layer(492850.0, 9881200.0, crs_141)), 50.0)
         finally:
             prj.removeAllMapLayers()
+
+
+class TestLintasDataDanSimpanPermanen(unittest.TestCase):
+    """Pengujian dataset daerah berbeda (EPSG:4326, tanpa SLTR awal, spasi renggang) dan penyimpanan GPKG permanen."""
+
+    def test_lintas_data_berbeda_dan_simpan_permanen_gpkg(self):
+        import shutil
+        import tempfile
+        from geoconnect_ai.core.sltr_berantai import _segmen_berpotongan
+
+        tmp_dir = tempfile.mkdtemp(prefix="geoconnect_perm_")
+        prj = QgsProject.instance()
+        prj.removeAllMapLayers()
+        try:
+            # Koordinat WGS84 (EPSG:4326) di wilayah lain dengan spasi renggang ~75m antar pelanggan/tiang
+            # (~1 deg lat ~ 110.57 km -> 0.00068 deg ~ 75m; ~1 deg lon eq ~ 111.32 km -> 0.00067 deg ~ 75m)
+            lyr_g = QgsVectorLayer("Point?crs=EPSG:4326", "GD900_TRAFO", "memory")
+            lyr_g.dataProvider().addAttributes([QgsField("kode_trafo", QVariant.String)])
+            lyr_g.updateFields()
+            fg = QgsFeature(lyr_g.fields())
+            fg.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(117.15000, -0.50000)))
+            fg.setAttributes(["GD900"])
+            lyr_g.dataProvider().addFeatures([fg])
+
+            lyr_t = QgsVectorLayer("Point?crs=EPSG:4326", "GD900_POLE", "memory")
+            lyr_t.dataProvider().addAttributes([QgsField("no_tiang", QVariant.String), QgsField("kode_trafo", QVariant.String)])
+            lyr_t.updateFields()
+            pts_tiang = [(117.15068, -0.50000), (117.15136, -0.50000)]
+            feats_t = []
+            for idx_t, (tx, ty) in enumerate(pts_tiang, start=1):
+                ft = QgsFeature(lyr_t.fields())
+                ft.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(tx, ty)))
+                ft.setAttributes([f"T-{idx_t}", "GD900"])
+                feats_t.append(ft)
+            lyr_t.dataProvider().addFeatures(feats_t)
+
+            lyr_j = QgsVectorLayer("LineString?crs=EPSG:4326", "GD900_JARINGAN_TR", "memory")
+            lyr_j.dataProvider().addAttributes([QgsField("id_jtr", QVariant.String), QgsField("kode_trafo", QVariant.String)])
+            lyr_j.updateFields()
+            fj = QgsFeature(lyr_j.fields())
+            fj.setGeometry(QgsGeometry.fromPolylineXY([
+                QgsPointXY(117.15004, -0.50000),
+                QgsPointXY(117.15068, -0.50000),
+                QgsPointXY(117.15136, -0.50000),
+            ]))
+            fj.setAttributes(["JTR-900", "GD900"])
+            lyr_j.dataProvider().addFeatures([fj])
+
+            lyr_a = QgsVectorLayer("Point?crs=EPSG:4326", "GD900_PELANGGAN", "memory")
+            lyr_a.dataProvider().addAttributes([QgsField("id_pelanggan", QVariant.String), QgsField("kode_trafo", QVariant.String)])
+            lyr_a.updateFields()
+            pts_app = [
+                (117.15068, -0.49935),
+                (117.15075, -0.49870),
+                (117.15136, -0.49935),
+                (117.15145, -0.49870),
+                (117.15136, -0.50068),
+                (117.15142, -0.50135),
+            ]
+            feats_a = []
+            for idx_a, (ax, ay) in enumerate(pts_app, start=1):
+                fa = QgsFeature(lyr_a.fields())
+                fa.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(ax, ay)))
+                fa.setAttributes([f"PEL-{idx_a:03d}", "GD900"])
+                feats_a.append(fa)
+            lyr_a.dataProvider().addFeatures(feats_a)
+
+            hasil = jalankan_pipeline(PipelineConfig(
+                layer_gardu=lyr_g,
+                layer_jtr=lyr_j,
+                layer_sltr=None,
+                layer_app=lyr_a,
+                layer_tiang=lyr_t,
+                sltr_berantai=True,
+                sltr_bercabang=True,
+                proses_styling=True,
+                proses_layer_group=True,
+                simpan_permanen=True,
+                folder_output_permanen=tmp_dir,
+            ))
+            self.assertTrue(hasil.sukses, hasil.pesan_error)
+            self.assertIsNotNone(hasil.path_gpkg_tersimpan)
+            self.assertTrue(os.path.exists(hasil.path_gpkg_tersimpan))
+            self.assertEqual(hasil.ringkasan["app_tersambung_final"], 6)
+            self.assertIn(
+                hasil.ringkasan["ml_tuning_mode"],
+                ("AUTO_KALIBRASI_KEPADATAN_SPASIAL", "ONLINE_FINE_TUNE_SLTR_EKSISTING"),
+            )
+
+            # Seluruh layer hasil wajib berprovider 'ogr' (permanen di disk, bukan memory RAM)
+            for lyr_res in (
+                hasil.layer_app_anomali,
+                hasil.layer_tiang_hasil,
+                hasil.layer_gardu_hasil,
+                hasil.layer_sltr_usulan,
+                hasil.layer_jtr_snapped,
+            ):
+                self.assertIsNotNone(lyr_res)
+                self.assertEqual(lyr_res.providerType(), "ogr")
+
+            # Verifikasi 0 garis SLTR saling bersilangan
+            segs = []
+            for fs in hasil.layer_sltr_usulan.getFeatures():
+                pls = fs.geometry().asMultiPolyline() if fs.geometry().isMultipart() else [fs.geometry().asPolyline()]
+                for pl in pls:
+                    for k in range(len(pl) - 1):
+                        segs.append(((pl[k].x(), pl[k].y()), (pl[k + 1].x(), pl[k + 1].y())))
+            crosses = 0
+            for i in range(len(segs)):
+                for j in range(i + 1, len(segs)):
+                    if _segmen_berpotongan(segs[i][0], segs[i][1], segs[j][0], segs[j][1]):
+                        crosses += 1
+            self.assertEqual(crosses, 0)
+
+            # Simpan proyek .qgz -> tutup/bersihkan -> buka ulang, pastikan layer & data utuh!
+            qgz_path = os.path.join(tmp_dir, "uji_simpan.qgz")
+            self.assertTrue(prj.write(qgz_path))
+            prj.clear()
+            self.assertEqual(len(prj.mapLayers()), 0)
+            self.assertTrue(prj.read(qgz_path))
+
+            grup_ulang = prj.layerTreeRoot().findGroup(hasil.nama_grup_hasil)
+            self.assertIsNotNone(grup_ulang)
+            layers_ulang = {n.layer().name(): n.layer() for n in grup_ulang.findLayers() if n.layer() is not None}
+            self.assertIn("APP Anomali", layers_ulang)
+            self.assertIn("SLTR Final", layers_ulang)
+            self.assertIn("JTR Final", layers_ulang)
+            self.assertEqual(layers_ulang["APP Anomali"].featureCount(), 6)
+            self.assertGreaterEqual(layers_ulang["SLTR Final"].featureCount(), 6)
+        finally:
+            prj.clear()
+            shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":
