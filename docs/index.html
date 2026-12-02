@@ -357,13 +357,14 @@
     }
 
     h1 {
-      margin: 0;
+      margin: 0 auto;
       font-size: clamp(2.125rem, 1.75rem + 1.45vw, 2.85rem);
       font-weight: 500;
       line-height: 1.09;
       letter-spacing: -0.028em;
       color: var(--text-primary);
-      max-width: 22ch;
+      max-width: 30ch;
+      text-align: center;
     }
 
     h2 {
@@ -385,17 +386,18 @@
     }
 
     .lead {
-      margin: 14px 0 0;
+      margin: 14px auto 0;
       font-size: 1.0625rem;
       line-height: 1.6;
       color: var(--text-secondary);
-      max-width: 58ch;
+      max-width: 72ch;
+      text-align: center;
     }
 
     .section-header {
-      max-width: none;
-      margin: 0 0 26px;
-      text-align: left;
+      max-width: 68ch;
+      margin: 0 auto 28px;
+      text-align: center;
     }
 
     .section-index {
@@ -408,16 +410,9 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* Hero + Panggung Logo 3D Kreatif */
-    .hero-top {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 256px;
-      align-items: center;
-      gap: 36px;
-    }
-
-    .hero-copy {
-      text-align: left;
+    /* Hero + Panggung Logo 3D Kreatif di Atas */
+    .hero-head {
+      text-align: center;
     }
 
     .logo-3d-stage {
@@ -425,11 +420,10 @@
       flex-direction: column;
       align-items: center;
       gap: 10px;
-      margin: 0;
-      padding: 18px 16px;
-      background-color: var(--surface);
-      border: 1px solid var(--hairline);
-      border-radius: var(--radius-surface);
+      margin: 0 auto 20px;
+      padding: 0;
+      background: transparent;
+      border: none;
       perspective: 960px;
     }
 
@@ -591,7 +585,7 @@
     .hero-actions {
       display: flex;
       flex-wrap: wrap;
-      justify-content: flex-start;
+      justify-content: center;
       gap: 12px;
       margin-top: 22px;
     }
@@ -600,6 +594,7 @@
       margin: 14px 0 0;
       font-size: 0.875rem;
       color: var(--text-muted);
+      text-align: center;
     }
 
     .hero-metrics {
@@ -611,7 +606,7 @@
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 20px;
-      text-align: left;
+      text-align: center;
     }
 
     .metric-item dt {
@@ -1417,11 +1412,6 @@
     }
 
     @media (max-width: 760px) {
-      .hero-top {
-        grid-template-columns: 1fr;
-        gap: 22px;
-      }
-
       .closing-row {
         flex-direction: column;
         align-items: flex-start;
@@ -1559,24 +1549,10 @@
   </header>
 
   <main id="konten-utama">
-    <!-- 1. Hero Sejajar Rail Utama dengan Emblem Logo 3D di Kanan -->
+    <!-- 1. Hero dengan Logo 3D di Atas & Teks Terpusat Lebar -->
     <section class="band-hero" aria-labelledby="hero-title">
       <div class="container">
-        <div class="hero-top">
-          <div class="hero-copy">
-            <span class="section-index">PLUGIN QGIS · OTOMATISASI TOPOLOGI</span>
-            <h1 id="hero-title">Rapikan jaringan JTR, SLTR, dan APP di QGIS sekali klik.</h1>
-            <p class="lead">
-              Sambung otomatis jalur JTR ke Gardu, ubah seluruh APP menjadi hijau, dan simpan hasil serta simbol secara permanen tanpa mengubah data asli.
-            </p>
-
-            <div class="hero-actions">
-              <a class="btn btn-primary" href="geoconnect_ai.zip" download>Unduh Plugin (.zip)</a>
-              <a class="btn btn-secondary" href="#cara-pasang">Cara Pasang</a>
-            </div>
-            <p class="trust-caption">QGIS 3.28 s.d. 4.2 · Windows, Linux, macOS · Gratis (GPL-2.0)</p>
-          </div>
-
+        <div class="hero-head">
           <div class="logo-3d-stage is-orbiting" id="logo-3d-stage">
             <div class="logo-3d-viewport" id="logo-3d-viewport" title="Geser kursor di atas logo untuk memiringkan tampilan 3D">
               <div class="logo-3d-cube" id="logo-3d-cube">
@@ -1589,6 +1565,17 @@
             </div>
             <button type="button" class="orbit-btn" id="btn-orbit-3d" aria-pressed="true">Jeda Orbit 3D</button>
           </div>
+
+          <h1 id="hero-title">Rapikan jaringan JTR, SLTR, dan APP di QGIS sekali klik.</h1>
+          <p class="lead">
+            Sambung otomatis jalur JTR ke Gardu, ubah seluruh APP menjadi hijau, dan simpan hasil serta simbol secara permanen tanpa mengubah data asli.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="geoconnect_ai.zip" download>Unduh Plugin (.zip)</a>
+            <a class="btn btn-secondary" href="#cara-pasang">Cara Pasang</a>
+          </div>
+          <p class="trust-caption">QGIS 3.28 s.d. 4.2 · Windows, Linux, macOS · Gratis (GPL-2.0)</p>
         </div>
 
         <dl class="hero-metrics" aria-label="Ringkasan kemampuan paket">
