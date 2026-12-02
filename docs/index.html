@@ -35,8 +35,8 @@
       --info-border: #c5d3ff;
       --font-sans: "Host Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --font-mono: "Cascadia Code", Consolas, "Liberation Mono", monospace;
-      --container-max: 800px;
-      --page-margin: clamp(24px, 10vw, 140px);
+      --container-max: 1100px;
+      --page-margin: clamp(24px, 5vw, 72px);
       --radius-surface: 8px;
       --radius-control: 9999px;
       --radius-tag: 4px;
@@ -617,6 +617,7 @@
     }
 
     .browser-frame {
+      max-width: 960px;
       margin: 34px auto 0;
       background-color: var(--surface);
       border: 1px solid var(--hairline);
@@ -649,46 +650,83 @@
       white-space: nowrap;
     }
 
-    /* Features (Centered Stack with Crisp Cartographic PNGs) */
-    .feature-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 36px;
-    }
-
-    .feature-card {
+    /* Features (Centered 3-Row Widget + Click-to-Zoom Lightbox) */
+    .feature-widget {
+      max-width: 960px;
+      margin: 0 auto;
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
-      padding: 24px;
+      overflow: hidden;
     }
 
-    .feature-card-head {
-      max-width: 56ch;
-      margin: 0 auto 20px;
-      text-align: center;
-    }
-
-    .feature-card-head p {
-      margin: 8px 0 0;
+    .feature-widget-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 20px;
+      border-bottom: 1px solid var(--hairline);
+      background-color: var(--surface);
+      font-size: 0.8125rem;
       color: var(--text-secondary);
     }
 
+    .feature-widget-bar-title {
+      font-family: var(--font-mono);
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .feature-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) 288px;
+      align-items: center;
+      gap: 20px 28px;
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .feature-row:last-child {
+      border-bottom: none;
+    }
+
+    .feature-row-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--accent-ink);
+      margin-bottom: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .feature-row-body h3 {
+      font-size: 1.15rem;
+    }
+
+    .feature-row-body p {
+      margin: 6px 0 0;
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+      max-width: 54ch;
+    }
+
     .feature-points {
-      margin: 12px 0 0;
+      margin: 10px 0 0;
       padding: 0;
       list-style: none;
       display: flex;
       flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px 20px;
+      justify-content: flex-start;
+      gap: 6px 18px;
     }
 
     .feature-points li {
       position: relative;
       padding-left: 14px;
       color: var(--text-secondary);
-      font-size: 0.9375rem;
+      font-size: 0.875rem;
     }
 
     .feature-points li::before {
@@ -702,27 +740,104 @@
       background-color: var(--accent);
     }
 
-    .feature-img-wrap {
+    .feature-thumb-btn {
+      appearance: none;
+      padding: 0;
+      width: 100%;
+      min-height: 44px;
       border: 1px solid var(--hairline);
-      border-radius: var(--radius-surface);
+      border-radius: 6px;
       overflow: hidden;
       background-color: var(--surface);
+      position: relative;
+      display: block;
+      text-align: left;
+      transition: border-color 0.15s ease, transform 0.15s ease;
     }
 
-    .feature-img-wrap img {
+    .feature-thumb-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .feature-thumb-btn:active {
+      transform: translateY(0);
+    }
+
+    .feature-thumb-btn img {
       width: 100%;
-      height: auto;
+      height: 176px;
+      object-fit: cover;
       display: block;
     }
 
-    /* Process 2x2 Grid */
+    .thumb-zoom-pill {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      padding: 3px 8px;
+      border-radius: var(--radius-tag);
+      background-color: var(--inverse-ground);
+      color: var(--inverse-text);
+      font-family: var(--font-sans);
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+
+    .lightbox-dialog {
+      width: min(920px, calc(100vw - 32px));
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-surface);
+      background-color: var(--ground);
+      color: var(--text-primary);
+    }
+
+    .lightbox-dialog::backdrop {
+      background-color: rgba(20, 19, 20, 0.72);
+    }
+
+    .lightbox-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--hairline);
+      background-color: var(--surface);
+    }
+
+    .lightbox-title {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .lightbox-body {
+      padding: 16px;
+      background-color: var(--surface);
+      display: grid;
+      place-items: center;
+    }
+
+    .lightbox-body img {
+      width: auto;
+      max-width: 100%;
+      max-height: 74vh;
+      height: auto;
+      border-radius: 6px;
+      border: 1px solid var(--hairline);
+    }
+
+    /* Process Grid */
     .process-list {
+      max-width: 960px;
       list-style: none;
       margin: 0 auto;
       padding: 0;
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
     }
 
     .process-step {
@@ -763,6 +878,8 @@
 
     /* Specifications & Checker */
     .spec-table-wrap {
+      max-width: 960px;
+      margin: 0 auto;
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
@@ -800,6 +917,7 @@
     }
 
     .checker-panel {
+      max-width: 960px;
       margin: 24px auto 0;
       background-color: var(--surface);
       border: 1px solid var(--hairline);
@@ -918,6 +1036,8 @@
 
     /* Download & OS Tabs */
     .release-panel {
+      max-width: 960px;
+      margin: 0 auto;
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
@@ -996,6 +1116,7 @@
     }
 
     .os-widget {
+      max-width: 960px;
       margin: 24px auto 0;
       background-color: var(--ground);
       border: 1px solid var(--hairline);
@@ -1107,6 +1228,8 @@
 
     /* FAQ */
     .faq-list {
+      max-width: 960px;
+      margin: 0 auto;
       display: grid;
       gap: 10px;
     }
@@ -1270,6 +1393,7 @@
         max-width: calc(100% - 48px);
       }
 
+      .process-list,
       .footer-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
@@ -1283,6 +1407,18 @@
 
       .menu-toggle {
         display: inline-flex;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .feature-row {
+        grid-template-columns: 1fr;
+        padding: 18px;
+        gap: 14px;
+      }
+
+      .feature-thumb-btn {
+        max-width: 360px;
       }
     }
 
@@ -1310,7 +1446,6 @@
         gap: 14px;
       }
 
-      .feature-card,
       .release-panel,
       .os-widget,
       .checker-panel {
@@ -1334,6 +1469,10 @@
 
       .btn {
         width: 100%;
+      }
+
+      .lightbox-close {
+        width: auto;
       }
 
       .nav-cta {
@@ -1470,9 +1609,15 @@
           <h2 id="fitur-title">Tiga perbaikan otomatis di kanvas QGIS.</h2>
         </div>
 
-        <div class="feature-stack">
-          <article class="feature-card">
-            <div class="feature-card-head">
+        <div class="feature-widget" role="region" aria-label="Tiga perbaikan otomatis di kanvas QGIS">
+          <div class="feature-widget-bar">
+            <span class="feature-widget-bar-title">3 Modul Otomatisasi Kanvas QGIS</span>
+            <span>Klik gambar peta untuk memperbesar</span>
+          </div>
+
+          <article class="feature-row">
+            <div class="feature-row-body">
+              <span class="feature-row-tag">01 · SNAPPING JTR</span>
               <h3>Jalur JTR lurus tanpa cabang huruf V</h3>
               <p>Menyambung ujung JTR ke gardu dan tiang terdekat tanpa menarik garis jalan menjadi sudut patah.</p>
               <ul class="feature-points">
@@ -1480,7 +1625,15 @@
                 <li>Menjangkau JTR terpisah lewat koridor tiang</li>
               </ul>
             </div>
-            <div class="feature-img-wrap">
+            <button
+              type="button"
+              class="feature-thumb-btn"
+              data-full-src="Jalur%20JTR%20lurus%20tanpa%20cabang%20huruf%20V.png"
+              data-w="741"
+              data-h="592"
+              data-caption="Jalur JTR lurus tanpa cabang huruf V"
+              aria-label="Perbesar tangkapan peta: Jalur JTR lurus tanpa cabang huruf V"
+            >
               <img
                 src="Jalur%20JTR%20lurus%20tanpa%20cabang%20huruf%20V.png"
                 alt="Tangkapan kanvas QGIS: jalur JTR biru lurus mengikuti koridor jalan melewati Gardu segitiga biru dan tiang hitam menuju cabang SLTR hijau"
@@ -1488,11 +1641,13 @@
                 height="592"
                 loading="lazy"
               >
-            </div>
+              <span class="thumb-zoom-pill" aria-hidden="true">Perbesar</span>
+            </button>
           </article>
 
-          <article class="feature-card">
-            <div class="feature-card-head">
+          <article class="feature-row">
+            <div class="feature-row-body">
+              <span class="feature-row-tag">02 · KAWASAN GARDU</span>
               <h3>Batas kawasan otomatis per gardu</h3>
               <p>Menjaga jaringan tetap di area gardunya sendiri dan melengkapi JTR yang kosong dari data proyek.</p>
               <ul class="feature-points">
@@ -1500,7 +1655,15 @@
                 <li>Bentuk ulang JTR otomatis jika belum tersedia</li>
               </ul>
             </div>
-            <div class="feature-img-wrap">
+            <button
+              type="button"
+              class="feature-thumb-btn"
+              data-full-src="Batas%20kawasan%20otomatis%20per%20gardu.png"
+              data-w="882"
+              data-h="694"
+              data-caption="Batas kawasan otomatis per gardu"
+              aria-label="Perbesar tangkapan peta: Batas kawasan otomatis per gardu"
+            >
               <img
                 src="Batas%20kawasan%20otomatis%20per%20gardu.png"
                 alt="Tangkapan kanvas QGIS: jaringan JTR biru, tiang hitam, dan sambungan SLTR pelanggan hijau yang terjaga rapi pada kawasan satu gardu"
@@ -1508,11 +1671,13 @@
                 height="694"
                 loading="lazy"
               >
-            </div>
+              <span class="thumb-zoom-pill" aria-hidden="true">Perbesar</span>
+            </button>
           </article>
 
-          <article class="feature-card">
-            <div class="feature-card-head">
+          <article class="feature-row">
+            <div class="feature-row-body">
+              <span class="feature-row-tag">03 · SLTR &amp; APP HIJAU</span>
               <h3>Sambungan SLTR rapi dan semua APP hijau</h3>
               <p>Menghubungkan setiap titik pelanggan ke jaringan terdekat tanpa garis saling silang, siap untuk daerah baru.</p>
               <ul class="feature-points">
@@ -1520,7 +1685,15 @@
                 <li>Hasil &amp; simbol warna tersimpan permanen di GeoPackage</li>
               </ul>
             </div>
-            <div class="feature-img-wrap">
+            <button
+              type="button"
+              class="feature-thumb-btn"
+              data-full-src="Sambungan%20SLTR%20rapi%20dan%20semua%20APP%20hijau.png"
+              data-w="924"
+              data-h="754"
+              data-caption="Sambungan SLTR rapi dan semua APP hijau"
+              aria-label="Perbesar tangkapan peta: Sambungan SLTR rapi dan semua APP hijau"
+            >
               <img
                 src="Sambungan%20SLTR%20rapi%20dan%20semua%20APP%20hijau.png"
                 alt="Tangkapan kanvas QGIS: jalur SLTR berantai hijau menyambung seluruh titik APP pelanggan menjadi hijau ke tiang dan JTR utama tanpa garis silang"
@@ -1528,7 +1701,8 @@
                 height="754"
                 loading="lazy"
               >
-            </div>
+              <span class="thumb-zoom-pill" aria-hidden="true">Perbesar</span>
+            </button>
           </article>
         </div>
       </div>
@@ -1853,6 +2027,22 @@
       </div>
     </div>
   </footer>
+
+  <dialog class="lightbox-dialog" id="feature-lightbox" aria-labelledby="lightbox-caption">
+    <div class="lightbox-bar">
+      <span class="lightbox-title" id="lightbox-caption">Pratinjau peta fitur</span>
+      <button type="button" class="btn btn-secondary lightbox-close" id="btn-close-lightbox">Tutup</button>
+    </div>
+    <div class="lightbox-body">
+      <img
+        id="lightbox-img"
+        src="Jalur%20JTR%20lurus%20tanpa%20cabang%20huruf%20V.png"
+        alt="Pratinjau peta fitur diperbesar"
+        width="741"
+        height="592"
+      >
+    </div>
+  </dialog>
 
   <script>
     (function () {
@@ -2189,6 +2379,63 @@
             "Isi kode gardu lalu klik Cek Layer, atau klik Cek plugins.xml."
           );
           inputKodeGardu.focus();
+        });
+      }
+
+      /* Lightbox Perbesar Gambar Peta Fitur 3 Baris */
+      var lightboxDialog = document.getElementById("feature-lightbox");
+      var lightboxImg = document.getElementById("lightbox-img");
+      var lightboxCaption = document.getElementById("lightbox-caption");
+      var btnCloseLightbox = document.getElementById("btn-close-lightbox");
+      var lastLightboxTrigger = null;
+
+      function closeLightbox() {
+        if (!lightboxDialog) return;
+        if (typeof lightboxDialog.close === "function" && lightboxDialog.open) {
+          lightboxDialog.close();
+        } else {
+          lightboxDialog.removeAttribute("open");
+        }
+        if (lastLightboxTrigger) {
+          lastLightboxTrigger.focus();
+          lastLightboxTrigger = null;
+        }
+      }
+
+      if (lightboxDialog && lightboxImg && lightboxCaption) {
+        document.querySelectorAll(".feature-thumb-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var imgEl = btn.querySelector("img");
+            lastLightboxTrigger = btn;
+            lightboxImg.src = btn.getAttribute("data-full-src") || (imgEl ? imgEl.src : "");
+            lightboxImg.alt = imgEl ? imgEl.alt : "Pratinjau peta fitur diperbesar";
+            lightboxImg.width = parseInt(btn.getAttribute("data-w") || "882", 10);
+            lightboxImg.height = parseInt(btn.getAttribute("data-h") || "694", 10);
+            lightboxCaption.textContent = btn.getAttribute("data-caption") || "Pratinjau peta fitur";
+            if (typeof lightboxDialog.showModal === "function") {
+              lightboxDialog.showModal();
+            } else {
+              lightboxDialog.setAttribute("open", "");
+            }
+            if (btnCloseLightbox) {
+              btnCloseLightbox.focus();
+            }
+          });
+        });
+
+        if (btnCloseLightbox) {
+          btnCloseLightbox.addEventListener("click", closeLightbox);
+        }
+
+        lightboxDialog.addEventListener("click", function (ev) {
+          if (ev.target === lightboxDialog) {
+            closeLightbox();
+          }
+        });
+
+        lightboxDialog.addEventListener("cancel", function (ev) {
+          ev.preventDefault();
+          closeLightbox();
         });
       }
     })();
