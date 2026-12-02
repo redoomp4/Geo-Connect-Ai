@@ -35,8 +35,8 @@
       --info-border: #c5d3ff;
       --font-sans: "Host Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --font-mono: "Cascadia Code", Consolas, "Liberation Mono", monospace;
-      --container-max: 1100px;
-      --page-margin: clamp(24px, 5vw, 72px);
+      --container-max: 1020px;
+      --page-margin: clamp(24px, 5vw, 64px);
       --radius-surface: 8px;
       --radius-control: 9999px;
       --radius-tag: 4px;
@@ -357,13 +357,13 @@
     }
 
     h1 {
-      margin: 0 auto;
-      font-size: clamp(2.25rem, 1.85rem + 1.6vw, 3rem);
+      margin: 0;
+      font-size: clamp(2.125rem, 1.75rem + 1.45vw, 2.85rem);
       font-weight: 500;
-      line-height: 1.08;
+      line-height: 1.09;
       letter-spacing: -0.028em;
       color: var(--text-primary);
-      max-width: 18ch;
+      max-width: 22ch;
     }
 
     h2 {
@@ -385,17 +385,17 @@
     }
 
     .lead {
-      margin: 16px auto 0;
+      margin: 14px 0 0;
       font-size: 1.0625rem;
       line-height: 1.6;
       color: var(--text-secondary);
-      max-width: 50ch;
+      max-width: 58ch;
     }
 
     .section-header {
-      max-width: 54ch;
-      margin: 0 auto 36px;
-      text-align: center;
+      max-width: none;
+      margin: 0 0 26px;
+      text-align: left;
     }
 
     .section-index {
@@ -409,8 +409,15 @@
     }
 
     /* Hero + Panggung Logo 3D Kreatif */
-    .hero-center {
-      text-align: center;
+    .hero-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 256px;
+      align-items: center;
+      gap: 36px;
+    }
+
+    .hero-copy {
+      text-align: left;
     }
 
     .logo-3d-stage {
@@ -418,7 +425,11 @@
       flex-direction: column;
       align-items: center;
       gap: 10px;
-      margin: 0 auto 22px;
+      margin: 0;
+      padding: 18px 16px;
+      background-color: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-surface);
       perspective: 960px;
     }
 
@@ -580,25 +591,27 @@
     .hero-actions {
       display: flex;
       flex-wrap: wrap;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 12px;
-      margin-top: 24px;
+      margin-top: 22px;
     }
 
     .trust-caption {
-      margin: 16px 0 0;
+      margin: 14px 0 0;
       font-size: 0.875rem;
       color: var(--text-muted);
     }
 
     .hero-metrics {
-      margin: 26px auto 0;
-      padding: 20px 0 0;
-      border-top: 1px solid var(--hairline);
-      max-width: 620px;
+      margin: 28px 0 0;
+      padding: 18px 24px;
+      background-color: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-surface);
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
+      gap: 20px;
+      text-align: left;
     }
 
     .metric-item dt {
@@ -617,8 +630,7 @@
     }
 
     .browser-frame {
-      max-width: 960px;
-      margin: 34px auto 0;
+      margin: 24px 0 0;
       background-color: var(--surface);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
@@ -650,10 +662,9 @@
       white-space: nowrap;
     }
 
-    /* Features (Centered 3-Row Widget + Click-to-Zoom Lightbox) */
+    /* Features (Unified-Rail 3-Row Widget + Click-to-Zoom Lightbox) */
     .feature-widget {
-      max-width: 960px;
-      margin: 0 auto;
+      margin: 0;
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
@@ -831,9 +842,8 @@
 
     /* Process Grid */
     .process-list {
-      max-width: 960px;
       list-style: none;
-      margin: 0 auto;
+      margin: 0;
       padding: 0;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -878,8 +888,7 @@
 
     /* Specifications & Checker */
     .spec-table-wrap {
-      max-width: 960px;
-      margin: 0 auto;
+      margin: 0;
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
@@ -917,8 +926,7 @@
     }
 
     .checker-panel {
-      max-width: 960px;
-      margin: 24px auto 0;
+      margin: 24px 0 0;
       background-color: var(--surface);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
@@ -926,7 +934,7 @@
     }
 
     .checker-panel h3 {
-      text-align: center;
+      text-align: left;
     }
 
     .checker-form {
@@ -962,7 +970,7 @@
     .checker-actions {
       display: flex;
       flex-wrap: wrap;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 10px;
     }
 
@@ -1036,19 +1044,18 @@
 
     /* Download & OS Tabs */
     .release-panel {
-      max-width: 960px;
-      margin: 0 auto;
+      margin: 0;
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
       padding: 26px;
-      text-align: center;
+      text-align: left;
     }
 
     .release-meta-row {
       display: flex;
       flex-wrap: wrap;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 8px 18px;
       margin-top: 10px;
       padding-bottom: 16px;
@@ -1061,7 +1068,7 @@
       margin-top: 20px;
       display: flex;
       flex-wrap: wrap;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 10px;
     }
 
@@ -1116,8 +1123,7 @@
     }
 
     .os-widget {
-      max-width: 960px;
-      margin: 24px auto 0;
+      margin: 24px 0 0;
       background-color: var(--ground);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-surface);
@@ -1228,8 +1234,7 @@
 
     /* FAQ */
     .faq-list {
-      max-width: 960px;
-      margin: 0 auto;
+      margin: 0;
       display: grid;
       gap: 10px;
     }
@@ -1309,10 +1314,11 @@
 
     .closing-row {
       display: flex;
-      flex-direction: column;
+      flex-direction: row;
       align-items: center;
-      text-align: center;
-      gap: 22px;
+      justify-content: space-between;
+      text-align: left;
+      gap: 24px;
     }
 
     .closing-row h2 {
@@ -1323,7 +1329,7 @@
     .closing-actions {
       display: flex;
       flex-wrap: wrap;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 12px;
     }
 
@@ -1382,7 +1388,7 @@
       margin-top: 28px;
       padding-top: 18px;
       border-top: 1px solid var(--hairline);
-      text-align: center;
+      text-align: left;
       font-size: 0.875rem;
       color: var(--text-muted);
     }
@@ -1411,6 +1417,16 @@
     }
 
     @media (max-width: 760px) {
+      .hero-top {
+        grid-template-columns: 1fr;
+        gap: 22px;
+      }
+
+      .closing-row {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
       .feature-row {
         grid-template-columns: 1fr;
         padding: 18px;
@@ -1543,32 +1559,37 @@
   </header>
 
   <main id="konten-utama">
-    <!-- 1. Hero Terpusat dengan Emblem Logo 3D Beranimasi -->
+    <!-- 1. Hero Sejajar Rail Utama dengan Emblem Logo 3D di Kanan -->
     <section class="band-hero" aria-labelledby="hero-title">
-      <div class="container hero-center">
-        <div class="logo-3d-stage is-orbiting" id="logo-3d-stage">
-          <div class="logo-3d-viewport" id="logo-3d-viewport" title="Geser kursor di atas logo untuk memiringkan tampilan 3D">
-            <div class="logo-3d-cube" id="logo-3d-cube">
-              <div class="logo-3d-pedestal" aria-hidden="true"></div>
-              <div class="logo-3d-orbit-ring" aria-hidden="true"></div>
-              <div class="logo-3d-emblem">
-                <img src="logo-3d.png" alt="Logo 3D isometrik GeoConnect-AI: prisma gardu biru menyambung ke simpul pelanggan hijau" width="144" height="144" fetchpriority="high">
+      <div class="container">
+        <div class="hero-top">
+          <div class="hero-copy">
+            <span class="section-index">PLUGIN QGIS · OTOMATISASI TOPOLOGI</span>
+            <h1 id="hero-title">Rapikan jaringan JTR, SLTR, dan APP di QGIS sekali klik.</h1>
+            <p class="lead">
+              Sambung otomatis jalur JTR ke Gardu, ubah seluruh APP menjadi hijau, dan simpan hasil serta simbol secara permanen tanpa mengubah data asli.
+            </p>
+
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="geoconnect_ai.zip" download>Unduh Plugin (.zip)</a>
+              <a class="btn btn-secondary" href="#cara-pasang">Cara Pasang</a>
+            </div>
+            <p class="trust-caption">QGIS 3.28 s.d. 4.2 · Windows, Linux, macOS · Gratis (GPL-2.0)</p>
+          </div>
+
+          <div class="logo-3d-stage is-orbiting" id="logo-3d-stage">
+            <div class="logo-3d-viewport" id="logo-3d-viewport" title="Geser kursor di atas logo untuk memiringkan tampilan 3D">
+              <div class="logo-3d-cube" id="logo-3d-cube">
+                <div class="logo-3d-pedestal" aria-hidden="true"></div>
+                <div class="logo-3d-orbit-ring" aria-hidden="true"></div>
+                <div class="logo-3d-emblem">
+                  <img src="logo-3d.png" alt="Logo 3D isometrik GeoConnect-AI: prisma gardu biru menyambung ke simpul pelanggan hijau" width="144" height="144" fetchpriority="high">
+                </div>
               </div>
             </div>
+            <button type="button" class="orbit-btn" id="btn-orbit-3d" aria-pressed="true">Jeda Orbit 3D</button>
           </div>
-          <button type="button" class="orbit-btn" id="btn-orbit-3d" aria-pressed="true">Jeda Orbit 3D</button>
         </div>
-
-        <h1 id="hero-title">Rapikan jaringan JTR, SLTR, dan APP di QGIS sekali klik.</h1>
-        <p class="lead">
-          Sambung otomatis jalur JTR ke Gardu, ubah seluruh APP menjadi hijau, dan simpan hasil serta simbol secara permanen tanpa mengubah data asli.
-        </p>
-
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="geoconnect_ai.zip" download>Unduh Plugin (.zip)</a>
-          <a class="btn btn-secondary" href="#cara-pasang">Cara Pasang</a>
-        </div>
-        <p class="trust-caption">QGIS 3.28 s.d. 4.2 · Windows, Linux, macOS · Gratis (GPL-2.0)</p>
 
         <dl class="hero-metrics" aria-label="Ringkasan kemampuan paket">
           <div class="metric-item">
