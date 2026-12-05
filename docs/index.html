@@ -1563,7 +1563,6 @@
                 </div>
               </div>
             </div>
-            <button type="button" class="orbit-btn" id="btn-orbit-3d" aria-pressed="true">Jeda Orbit 3D</button>
           </div>
 
           <h1 id="hero-title">Rapikan jaringan JTR, SLTR, dan APP di QGIS sekali klik.</h1>
@@ -1779,42 +1778,6 @@
             </tbody>
           </table>
         </div>
-
-        <aside class="checker-panel" aria-labelledby="checker-title">
-          <h3 id="checker-title">Cek Nama Layer &amp; Manifes</h3>
-
-          <form class="checker-form" id="form-checker" novalidate>
-            <div>
-              <label class="field-label" for="input-kode-gardu">Kode gardu</label>
-              <input
-                class="text-input"
-                id="input-kode-gardu"
-                name="kode_gardu"
-                type="text"
-                autocomplete="off"
-                placeholder="Contoh: GD001"
-                aria-describedby="checker-state"
-              >
-            </div>
-            <div class="checker-actions">
-              <button type="submit" class="btn btn-primary" id="btn-simulasi">Cek Layer</button>
-              <button type="button" class="btn btn-surface" id="btn-cek-manifest">Cek plugins.xml</button>
-              <button type="button" class="btn btn-secondary" id="btn-reset-checker">Reset</button>
-            </div>
-          </form>
-
-          <div class="state-box" id="checker-state" role="status" aria-live="polite">
-            <div class="state-head">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <circle cx="12" cy="12" r="9"></circle>
-                <line x1="12" y1="8" x2="12" y2="12"></line>
-                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-              </svg>
-              <span>Belum dicek</span>
-            </div>
-            <p class="state-body">Isi kode gardu lalu klik Cek Layer, atau klik Cek plugins.xml.</p>
-          </div>
-        </aside>
       </div>
     </section>
 
@@ -2059,16 +2022,10 @@
       var logoStage = document.getElementById("logo-3d-stage");
       var logoViewport = document.getElementById("logo-3d-viewport");
       var logoCube = document.getElementById("logo-3d-cube");
-      var btnOrbit3d = document.getElementById("btn-orbit-3d");
       var repoInput = document.getElementById("repo-url-field");
       var btnCopyRepo = document.getElementById("btn-copy-repo");
       var btnAutoBundle = document.getElementById("btn-auto-bundle");
       var downloadFeedback = document.getElementById("download-feedback");
-      var formChecker = document.getElementById("form-checker");
-      var inputKodeGardu = document.getElementById("input-kode-gardu");
-      var btnCekManifest = document.getElementById("btn-cek-manifest");
-      var btnResetChecker = document.getElementById("btn-reset-checker");
-      var checkerState = document.getElementById("checker-state");
 
       var baseUrl = window.location.href.split("#")[0].split("?")[0];
       if (!baseUrl.endsWith("/")) {
@@ -2082,14 +2039,7 @@
         repoInput.value = fullRepoUrl;
       }
 
-      /* Logo 3D Interaktif + Tombol Putar/Jeda Orbit */
-      if (btnOrbit3d && logoStage) {
-        btnOrbit3d.addEventListener("click", function () {
-          var orbiting = logoStage.classList.toggle("is-orbiting");
-          btnOrbit3d.setAttribute("aria-pressed", orbiting ? "true" : "false");
-          btnOrbit3d.textContent = orbiting ? "Jeda Orbit 3D" : "Putar Orbit 3D";
-        });
-      }
+      /* Logo 3D Interaktif */
 
       if (logoViewport && logoCube && logoStage) {
         logoViewport.addEventListener("pointermove", function (ev) {
@@ -2109,9 +2059,7 @@
           logoCube.style.setProperty("--logo-ry", "-12deg");
           if (logoStage.dataset.hoverPaused === "1") {
             delete logoStage.dataset.hoverPaused;
-            if (!btnOrbit3d || btnOrbit3d.getAttribute("aria-pressed") === "true") {
-              logoStage.classList.add("is-orbiting");
-            }
+            logoStage.classList.add("is-orbiting");
           }
         });
       }
@@ -2293,101 +2241,6 @@
         checkerState.innerHTML =
           '<div class="state-head">' + iconSvg + '<span>' + escapeHtml(title) + '</span></div>' +
           '<div class="state-body">' + bodyHtml + '</div>';
-      }
-
-      if (formChecker && inputKodeGardu) {
-        formChecker.addEventListener("submit", function (ev) {
-          ev.preventDefault();
-          var raw = inputKodeGardu.value.trim().toUpperCase();
-          if (!raw) {
-            renderCheckerState(
-              "error",
-              "Kode kosong",
-              "Isi minimal 3 huruf/angka seperti <code>GD001</code>."
-            );
-            inputKodeGardu.focus();
-            return;
-          }
-          if (!/^[A-Z0-9_-]{3,24}$/.test(raw)) {
-            renderCheckerState(
-              "error",
-              "Format salah",
-              "Gunakan huruf atau angka tanpa spasi (contoh: <code>GD001</code>)."
-            );
-            inputKodeGardu.focus();
-            return;
-          }
-
-          var layersHtml =
-            '<ul class="mapping-list">' +
-            '<li><span>Gardu</span><span>' + escapeHtml(raw) + '_GARDU / TRAFO</span></li>' +
-            '<li><span>APP</span><span>' + escapeHtml(raw) + '_APP / PELANGGAN</span></li>' +
-            '<li><span>Tiang TR</span><span>' + escapeHtml(raw) + '_TIANG</span></li>' +
-            '<li><span>JTR</span><span>' + escapeHtml(raw) + '_JTR / MASTER</span></li>' +
-            '<li><span>SLTR</span><span>' + escapeHtml(raw) + '_SLTR / SLTR_P</span></li>' +
-            '<li><span>Output</span><span>' + escapeHtml(raw) + '_done.gpkg</span></li>' +
-            '</ul>';
-          renderCheckerState("success", "Pola layer " + raw + " siap", layersHtml);
-        });
-      }
-
-      if (btnCekManifest) {
-        btnCekManifest.addEventListener("click", function () {
-          renderCheckerState("loading", "Memuat", "Membaca berkas <code>plugins.xml</code>...");
-
-          if (!window.fetch) {
-            renderCheckerState(
-              "error",
-              "Fetch tidak didukung",
-              "Buka tautan <a href=\"plugins.xml\">plugins.xml</a> langsung."
-            );
-            return;
-          }
-
-          fetch("plugins.xml", { cache: "no-store" })
-            .then(function (resp) {
-              if (!resp.ok) throw new Error("HTTP " + resp.status);
-              return resp.text();
-            })
-            .then(function (xmlText) {
-              var doc = new DOMParser().parseFromString(xmlText, "application/xml");
-              var pluginEl = doc.querySelector("pyqgis_plugin");
-              if (!pluginEl) throw new Error("Elemen pyqgis_plugin tidak ditemukan.");
-              var name = pluginEl.getAttribute("name") || "GeoConnect-AI";
-              var version = (doc.querySelector("version") && doc.querySelector("version").textContent) || pluginEl.getAttribute("version") || "-";
-              var qgisMin = (doc.querySelector("qgis_minimum_version") && doc.querySelector("qgis_minimum_version").textContent) || "-";
-              var qgisMax = (doc.querySelector("qgis_maximum_version") && doc.querySelector("qgis_maximum_version").textContent) || "-";
-              var fileName = (doc.querySelector("file_name") && doc.querySelector("file_name").textContent) || "geoconnect_ai.zip";
-
-              var detailHtml =
-                '<ul class="mapping-list">' +
-                '<li><span>Plugin</span><span>' + escapeHtml(name) + '</span></li>' +
-                '<li><span>Versi</span><span>' + escapeHtml(version) + '</span></li>' +
-                '<li><span>QGIS</span><span>' + escapeHtml(qgisMin) + ' s.d. ' + escapeHtml(qgisMax) + '</span></li>' +
-                '<li><span>Arsip</span><span>' + escapeHtml(fileName) + '</span></li>' +
-                '</ul>';
-              renderCheckerState("success", "Manifes valid", detailHtml);
-            })
-            .catch(function () {
-              renderCheckerState(
-                "error",
-                "Gagal membaca XML",
-                "Tidak bisa membaca XML dari mode file lokal. Buka lewat server HTTP atau klik <a href=\"plugins.xml\">plugins.xml</a> di bawah."
-              );
-            });
-        });
-      }
-
-      if (btnResetChecker && inputKodeGardu) {
-        btnResetChecker.addEventListener("click", function () {
-          inputKodeGardu.value = "";
-          renderCheckerState(
-            "",
-            "Belum dicek",
-            "Isi kode gardu lalu klik Cek Layer, atau klik Cek plugins.xml."
-          );
-          inputKodeGardu.focus();
-        });
       }
 
       /* Lightbox Perbesar Gambar Peta Fitur 3 Baris */
