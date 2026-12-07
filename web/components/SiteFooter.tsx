@@ -10,7 +10,7 @@ export function SiteFooter() {
           <Link href="/#paket">Paket Lisensi</Link>
           <Link href="/#pasang">Cara Pasang</Link>
           <a href="/assets/geoconnect_ai.zip" download>
-            Unduh ZIP Plugin
+            Unduh Plugin
           </a>
         </nav>
       </div>

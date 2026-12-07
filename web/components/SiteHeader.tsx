@@ -48,7 +48,7 @@ export function SiteHeader() {
 
           <div className="header-actions">
             <a className="btn-primary btn-compact" href="/assets/geoconnect_ai.zip" download>
-              Unduh Plugin (.zip)
+              Unduh Plugin
             </a>
             <button
               type="button"

@@ -33,17 +33,17 @@ export default function HomePage() {
 
       <main>
         {/* 1. Pembuka Produk */}
-        <section className="band">
+        <section className="band band-hero">
           <div className="container hero-grid">
             <div className="hero-enter">
               <h1>Sambung JTR ke Gardu dan SLTR ke Pelanggan dalam Satu Klik</h1>
               <p className="hero-lead">
-                Berhenti merapikan ujung garis putus-putus dan mengecek titik pelanggan satu per satu secara manual. Pasang file ZIP ringan ini langsung di QGIS yang sudah ada, bersihkan topologi per gardu dalam hitungan detik, lalu simpan hasilnya tanpa mengubah data asli.
+                Rapikan jalur JTR dan sambungan pelanggan per gardu tanpa edit manual. Pasang plugin ini langsung di QGIS yang sudah ada, data sumber tetap aman.
               </p>
 
               <div className="action-row">
                 <a className="btn-primary" href="/assets/geoconnect_ai.zip" download>
-                  Unduh Plugin (.zip)
+                  Unduh Plugin
                 </a>
                 <Link className="btn-secondary" href="/#pasang">
                   Lihat Cara Pasang
@@ -53,7 +53,7 @@ export default function HomePage() {
               <dl className="fact-strip">
                 <div className="fact-item">
                   <dt>Pemasangan Praktis</dt>
-                  <dd>Pasang ZIP ~143 KB di QGIS</dd>
+                  <dd>Pasang plugin di QGIS (~143 KB)</dd>
                 </div>
                 <div className="fact-item">
                   <dt>Data Tetap Aman</dt>
@@ -234,9 +234,9 @@ export default function HomePage() {
               <Reveal className="reveal-fill">
                 <div className="step-card">
                   <span className="step-num">01</span>
-                  <h3>Siapkan QGIS &amp; Unduh ZIP</h3>
+                  <h3>Siapkan QGIS &amp; Unduh Plugin</h3>
                   <p>
-                    Pastikan QGIS 3.28 hingga QGIS 4 sudah terpasang, lalu unduh <code>geoconnect_ai.zip</code> tanpa mengekstrak isinya.
+                    Pastikan QGIS 3.28 hingga QGIS 4 sudah terpasang, lalu unduh paket plugin <code>geoconnect_ai.zip</code> tanpa mengekstraknya.
                   </p>
                 </div>
               </Reveal>
@@ -295,12 +295,12 @@ export default function HomePage() {
                 <div>
                   <h2>Rapikan Data Peta Gardu Anda Hari Ini</h2>
                   <p>
-                    Unduh file ZIP pluginnya, pasang di QGIS yang sudah ada, dan uji langsung hasilnya pada layer jaringan Anda.
+                    Unduh paket pluginnya, pasang di QGIS yang sudah ada, dan uji langsung hasilnya pada layer jaringan Anda.
                   </p>
                 </div>
                 <div className="action-row">
                   <a className="btn-primary" href="/assets/geoconnect_ai.zip" download>
-                    Unduh Plugin (.zip)
+                    Unduh Plugin
                   </a>
                   <Link className="btn-secondary" href="/#pasang">
                     Cara Pasang di QGIS
