@@ -1,0 +1,25 @@
+{
+  "name": "geoconnect-ai-web",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "description": "Portal web & API manajemen lisensi GeoConnect-AI (Next.js App Router + TypeScript).",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test lib/license.test.ts"
+  },
+  "dependencies": {
+    "next": "^15.3.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.0"
+  }
+}

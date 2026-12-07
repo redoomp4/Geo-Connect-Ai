@@ -60,3 +60,9 @@ scratch/
 *secret*
 *credentials*.json
 service-account*.json
+
+# Next.js web app
+web/node_modules/
+web/.next/
+web/out/
+!web/.env.example
