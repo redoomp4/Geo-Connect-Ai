@@ -842,6 +842,9 @@ class TestPipelineDanUI(unittest.TestCase):
             self.assertFalse(dlg._overlay_kunci.isHidden())
             self.assertFalse(dlg._content_container.isEnabled())
             self.assertIsNotNone(dlg._content_container.graphicsEffect())
+            self.assertTrue(
+                "jam" in dlg._lbl_overlay_ket.text() or "menit" in dlg._lbl_overlay_ket.text()
+            )
 
             ok, _ = dlg.manajer_lisensi.aktivasi_lisensi("GC-PRO-2026-PLN1")
             self.assertTrue(ok)

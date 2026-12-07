@@ -7,16 +7,19 @@ Menyediakan mekanisme freemium non-destruktif:
   memasukkan kode lisensi Pro yang valid.
 """
 
+from datetime import date, datetime, timedelta
 import hashlib
 import hmac
 import os
 from pathlib import Path
 import shutil
 import subprocess
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 import webbrowser
 
 BATAS_KUOTA_GRATIS = 5
+BATAS_APP_GRATIS = 500
+BATAS_GARDU_GRATIS = 50
 URL_PEMBAYARAN_PRO = "https://guardian-lab.alfian-gading.my.id/upgrade-pro"
 _KUNCI_DEV_FALLBACK = "GeoConnectAI-Dev-Local-Fallback"
 
@@ -28,6 +31,7 @@ _KODE_DEMO_RESMI = {
 }
 
 _KEY_PAKAI = "GeoConnectAI/lisensi_pakai_gratis"
+_KEY_TANGGAL = "GeoConnectAI/lisensi_tanggal_kuota"
 _KEY_PRO = "GeoConnectAI/lisensi_pro_aktif"
 _KEY_KODE = "GeoConnectAI/lisensi_kode"
 _KEY_PEMILIK = "GeoConnectAI/lisensi_pemilik"
@@ -173,11 +177,56 @@ class _MemSettingsFallback:
 
 
 class ManajerLisensi:
-    """Mengelola kuota pemakaian gratis (maks 5x) dan status aktivasi Pro."""
+    """Mengelola kuota pemakaian gratis harian (maks 5x/hari), batas dataset, dan status Pro."""
 
-    def __init__(self, settings: Optional[Any] = None, batas_gratis: int = BATAS_KUOTA_GRATIS):
+    def __init__(
+        self,
+        settings: Optional[Any] = None,
+        batas_gratis: int = BATAS_KUOTA_GRATIS,
+        batas_app_gratis: int = BATAS_APP_GRATIS,
+        batas_gardu_gratis: int = BATAS_GARDU_GRATIS,
+        penyedia_tanggal: Optional[Callable[[], str]] = None,
+        penyedia_waktu: Optional[Callable[[], datetime]] = None,
+    ):
         self.settings = settings if settings is not None else _MemSettingsFallback()
         self.batas_gratis = max(1, int(batas_gratis))
+        self.batas_app_gratis = max(1, int(batas_app_gratis))
+        self.batas_gardu_gratis = max(1, int(batas_gardu_gratis))
+        self._penyedia_waktu = penyedia_waktu or datetime.now
+        self._penyedia_tanggal = penyedia_tanggal or (lambda: self._penyedia_waktu().date().isoformat())
+
+    def _hari_ini(self) -> str:
+        return str(self._penyedia_tanggal() or date.today().isoformat())
+
+    def waktu_tunggu_reset(self) -> Tuple[int, int]:
+        """Menghitung sisa waktu (jam, menit) menuju reset kuota harian pukul 00:00."""
+        sekarang = self._penyedia_waktu()
+        tengah_malam = datetime.combine(sekarang.date() + timedelta(days=1), datetime.min.time())
+        sisa_detik = max(0, int((tengah_malam - sekarang).total_seconds()))
+        jam, sisa = divmod(sisa_detik, 3600)
+        menit = sisa // 60
+        return jam, menit
+
+    def teks_waktu_tunggu_reset(self) -> str:
+        """Memformat sisa waktu tunggu pemulihan kuota menjadi teks jam & menit."""
+        jam, menit = self.waktu_tunggu_reset()
+        if jam == 0 and menit == 0:
+            return "< 1 menit"
+        if jam == 0:
+            return f"{menit} menit"
+        if menit == 0:
+            return f"{jam} jam"
+        return f"{jam} jam {menit} menit"
+
+    def _sinkronkan_reset_harian(self) -> None:
+        """Memulihkan kuota gratis ke 0 pemakaian secara otomatis jika sudah berganti hari."""
+        if self.is_pro():
+            return
+        hari_ini = self._hari_ini()
+        tgl_simpan = str(self.settings.value(_KEY_TANGGAL, "", type=str) or "")
+        if tgl_simpan != hari_ini:
+            self.settings.setValue(_KEY_PAKAI, 0)
+            self.settings.setValue(_KEY_TANGGAL, hari_ini)
 
     def is_pro(self) -> bool:
         """Mengembalikan True jika lisensi Pro sudah aktif."""
@@ -188,26 +237,44 @@ class ManajerLisensi:
         return str(self.settings.value(_KEY_PEMILIK, "", type=str) or "")
 
     def jumlah_terpakai(self) -> int:
-        """Mengembalikan jumlah pemakaian gratis yang sudah tercatat."""
+        """Mengembalikan jumlah pemakaian gratis yang sudah tercatat hari ini."""
+        self._sinkronkan_reset_harian()
         val = int(self.settings.value(_KEY_PAKAI, 0, type=int) or 0)
         return max(0, val)
 
     def sisa_kuota(self) -> int:
-        """Mengembalikan sisa kuota gratis (0..batas_gratis), atau -1 jika Pro."""
+        """Mengembalikan sisa kuota gratis hari ini (0..batas_gratis), atau -1 jika Pro."""
         if self.is_pro():
             return -1
         return max(0, self.batas_gratis - self.jumlah_terpakai())
 
     def boleh_jalankan(self) -> bool:
-        """Mengembalikan True jika user masih punya kuota gratis atau sudah Pro."""
+        """Mengembalikan True jika user masih punya kuota gratis hari ini atau sudah Pro."""
         return self.is_pro() or self.sisa_kuota() > 0
 
+    def cek_batas_dataset(self, jumlah_app: int, jumlah_gardu: int) -> Tuple[bool, str]:
+        """Memeriksa apakah ukuran dataset masih masuk batas paket gratis.
+
+        Data master skala besar (> 500 APP atau > 50 Gardu) wajib memakai Lisensi Pro.
+        """
+        if self.is_pro():
+            return True, ""
+        if jumlah_app > self.batas_app_gratis or jumlah_gardu > self.batas_gardu_gratis:
+            return False, (
+                f"Dataset skala besar ({jumlah_app} APP, {jumlah_gardu} Gardu) melebihi batas paket gratis "
+                f"(maks {self.batas_app_gratis} APP / {self.batas_gardu_gratis} Gardu). "
+                "Silakan Upgrade Pro untuk memproses data master penuh."
+            )
+        return True, ""
+
     def catat_pemakaian(self) -> int:
-        """Mencatat 1 pemakaian gratis setelah proses berhasil; mengembalikan sisa kuota."""
+        """Mencatat 1 pemakaian gratis hari ini setelah proses berhasil; mengembalikan sisa kuota."""
         if self.is_pro():
             return -1
+        self._sinkronkan_reset_harian()
         baru = min(self.batas_gratis, self.jumlah_terpakai() + 1)
         self.settings.setValue(_KEY_PAKAI, baru)
+        self.settings.setValue(_KEY_TANGGAL, self._hari_ini())
         return self.sisa_kuota()
 
     def aktivasi_lisensi(self, kode: str) -> Tuple[bool, str]:
@@ -223,6 +290,7 @@ class ManajerLisensi:
     def reset_kuota_untuk_uji(self) -> None:
         """Mengatur ulang kuota & status lisensi ke kondisi awal (khusus pengujian)."""
         self.settings.setValue(_KEY_PAKAI, 0)
+        self.settings.setValue(_KEY_TANGGAL, self._hari_ini())
         self.settings.setValue(_KEY_PRO, False)
         self.settings.setValue(_KEY_KODE, "")
         self.settings.setValue(_KEY_PEMILIK, "")

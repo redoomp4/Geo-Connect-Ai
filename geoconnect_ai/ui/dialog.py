@@ -1440,8 +1440,9 @@ class GeoConnectAIDialog(QDialog):
         if not self.is_running:
             self.btn_jalankan.setEnabled(siap)
             if siap and not self.manajer_lisensi.boleh_jalankan():
+                sisa_waktu = self.manajer_lisensi.teks_waktu_tunggu_reset()
                 self.lbl_status.setText(
-                    f"Status: Kuota gratis {BATAS_KUOTA_GRATIS}x habis. Klik 'Upgrade Pro / Beli Lisensi' untuk lanjut."
+                    f"Status: Kuota gratis {BATAS_KUOTA_GRATIS}x habis. Pulih dalam {sisa_waktu} lagi atau Upgrade Pro."
                 )
                 self.lbl_status.setStyleSheet("font-weight: 500; color: #DC2626; font-size: 11px;")
             elif siap:
@@ -1472,7 +1473,7 @@ class GeoConnectAIDialog(QDialog):
                 bg, fg, bd = "#FFFBEB", "#B45309", "#FDE68A"
             else:
                 bg, fg, bd = "#FEF2F2", "#DC2626", "#FECACA"
-            self.lbl_lisensi.setText(f"Kuota Gratis: {sisa}/{BATAS_KUOTA_GRATIS} tersisa")
+            self.lbl_lisensi.setText(f"Kuota Gratis: {sisa}/{BATAS_KUOTA_GRATIS} hari ini")
             self.lbl_lisensi.setStyleSheet(
                 f"background-color: {bg}; color: {fg}; border: 1px solid {bd}; "
                 "border-radius: 4px; padding: 2px 8px; font-weight: bold; font-size: 11px;"
@@ -1483,7 +1484,7 @@ class GeoConnectAIDialog(QDialog):
         self._sinkronkan_overlay_blur()
 
     def _bangun_overlay_pembayaran(self):
-        """Membangun overlay paywall di tengah layar saat kuota gratis 5x telah habis."""
+        """Membangun overlay paywall di tengah layar saat kuota habis atau dataset besar."""
         self._overlay_kunci = QWidget(self)
         self._overlay_kunci.setObjectName("overlayPembayaranPro")
         self._overlay_kunci.setStyleSheet("QWidget#overlayPembayaranPro { background-color: rgba(15, 23, 42, 165); }")
@@ -1501,20 +1502,19 @@ class GeoConnectAIDialog(QDialog):
         card_lay.setContentsMargins(24, 22, 24, 22)
         card_lay.setSpacing(12)
 
-        lbl_judul = QLabel("Kuota Gratis (5/5) Telah Habis", card)
-        lbl_judul.setStyleSheet("font-size: 16px; font-weight: bold; color: #DC2626; border: none;")
-        lbl_judul.setAlignment(align_center)
-        card_lay.addWidget(lbl_judul)
+        self._lbl_overlay_judul = QLabel("Kuota Gratis Hari Ini (5/5) Telah Habis", card)
+        self._lbl_overlay_judul.setStyleSheet("font-size: 15px; font-weight: bold; color: #DC2626; border: none;")
+        self._lbl_overlay_judul.setAlignment(align_center)
+        card_lay.addWidget(self._lbl_overlay_judul)
 
-        lbl_ket = QLabel(
-            "Anda telah menggunakan seluruh 5x kuota gratis GeoConnect-AI.\n"
-            "Klik tombol di bawah untuk melakukan pembayaran di browser, lalu masukkan kode lisensi Pro untuk membuka kembali plugin.",
+        self._lbl_overlay_ket = QLabel(
+            "Kuota gratis pulih otomatis setelah 1 hari, atau klik tombol di bawah untuk Upgrade Pro (akses Unlimited termasuk Data Master besar).",
             card,
         )
-        lbl_ket.setWordWrap(True)
-        lbl_ket.setAlignment(align_center)
-        lbl_ket.setStyleSheet("font-size: 11px; color: #334155; border: none;")
-        card_lay.addWidget(lbl_ket)
+        self._lbl_overlay_ket.setWordWrap(True)
+        self._lbl_overlay_ket.setAlignment(align_center)
+        self._lbl_overlay_ket.setStyleSheet("font-size: 11px; color: #334155; border: none;")
+        card_lay.addWidget(self._lbl_overlay_ket)
 
         self.btn_bayar_overlay = QPushButton("Bayar Sekarang (Buka di Browser)", card)
         self.btn_bayar_overlay.setStyleSheet(
@@ -1556,12 +1556,23 @@ class GeoConnectAIDialog(QDialog):
         self._overlay_kunci.setGeometry(self.rect())
         self._overlay_kunci.hide()
 
-    def _sinkronkan_overlay_blur(self):
-        """Mengaktifkan efek blur dan overlay tengah layar bila kuota habis."""
+    def _sinkronkan_overlay_blur(self, pesan_khusus: Optional[str] = None, paksa_tampil: bool = False):
+        """Mengaktifkan efek blur dan overlay tengah layar bila kuota habis atau melebihi batas gratis."""
         if not hasattr(self, "_content_container") or not hasattr(self, "_overlay_kunci"):
             return
-        terkunci = not self.manajer_lisensi.boleh_jalankan()
+        terkunci = paksa_tampil or (not self.manajer_lisensi.boleh_jalankan())
         if terkunci:
+            if hasattr(self, "_lbl_overlay_judul") and hasattr(self, "_lbl_overlay_ket"):
+                if pesan_khusus:
+                    self._lbl_overlay_judul.setText("Dataset Skala Besar Membutuhkan Pro")
+                    self._lbl_overlay_ket.setText(pesan_khusus)
+                else:
+                    sisa_waktu = self.manajer_lisensi.teks_waktu_tunggu_reset()
+                    self._lbl_overlay_judul.setText(f"Kuota Gratis Hari Ini ({BATAS_KUOTA_GRATIS}/{BATAS_KUOTA_GRATIS}) Habis")
+                    self._lbl_overlay_ket.setText(
+                        f"Kuota gratis akan pulih otomatis dalam {sisa_waktu} lagi (pukul 00:00), "
+                        "atau klik tombol di bawah untuk Upgrade Pro (Unlimited + Data Master besar)."
+                    )
             blur = QGraphicsBlurEffect(self._content_container)
             blur.setBlurRadius(8.0)
             self._content_container.setGraphicsEffect(blur)
@@ -1701,11 +1712,22 @@ class GeoConnectAIDialog(QDialog):
     def _jalankan_proses(self):
         """Menjalankan seluruh alur pemrosesan pipeline dalam satu klik."""
         if not self.manajer_lisensi.boleh_jalankan():
+            sisa_waktu = self.manajer_lisensi.teks_waktu_tunggu_reset()
             self._catat_log(
-                f"Kuota uji coba gratis ({BATAS_KUOTA_GRATIS}x) telah habis. Silakan lakukan pembayaran / aktivasi Pro.",
+                f"Kuota uji coba gratis ({BATAS_KUOTA_GRATIS}x/hari) telah habis. Pulih dalam {sisa_waktu} lagi atau aktifkan Pro.",
                 "WARNING",
             )
-            self._buka_dialog_pembayaran()
+            self._sinkronkan_overlay_blur()
+            return
+
+        lyr_g_cek = self.cbo_gardu.currentLayer()
+        lyr_a_cek = self.cbo_app.currentLayer()
+        jml_g = lyr_g_cek.featureCount() if lyr_g_cek is not None else 0
+        jml_a = lyr_a_cek.featureCount() if lyr_a_cek is not None else 0
+        ok_dataset, msg_dataset = self.manajer_lisensi.cek_batas_dataset(jml_a, jml_g)
+        if not ok_dataset:
+            self._catat_log(msg_dataset, "WARNING")
+            self._sinkronkan_overlay_blur(pesan_khusus=msg_dataset, paksa_tampil=True)
             return
 
         self._simpan_pengaturan()

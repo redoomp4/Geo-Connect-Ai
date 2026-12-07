@@ -247,6 +247,36 @@ class TestLisensiDanPembayaran(unittest.TestCase):
         self.assertTrue(mgr.boleh_jalankan())
         self.assertEqual(mgr.sisa_kuota(), -1)
 
+    def test_reset_kuota_harian_dan_batas_dataset_besar(self):
+        hari = ["2026-12-08"]
+        mgr = ManajerLisensi(
+            batas_gratis=BATAS_KUOTA_GRATIS,
+            penyedia_tanggal=lambda: hari[0],
+        )
+        for _ in range(5):
+            mgr.catat_pemakaian()
+        self.assertEqual(mgr.sisa_kuota(), 0)
+        self.assertFalse(mgr.boleh_jalankan())
+
+        # Berganti hari -> kuota pulih otomatis kembali ke 5
+        hari[0] = "2026-12-09"
+        self.assertEqual(mgr.sisa_kuota(), 5)
+        self.assertTrue(mgr.boleh_jalankan())
+
+        # Uji batas dataset besar: ditolak di Free, diizinkan di Pro
+        self.assertTrue(mgr.cek_batas_dataset(189, 1)[0])
+        self.assertFalse(mgr.cek_batas_dataset(1200, 10)[0])
+        self.assertFalse(mgr.cek_batas_dataset(100, 100)[0])
+
+        mgr.aktivasi_lisensi("GC-PRO-2026-PLN1")
+        self.assertTrue(mgr.cek_batas_dataset(50000, 1739)[0])
+
+    def test_countdown_waktu_pemulihan_kuota(self):
+        from datetime import datetime
+        mgr = ManajerLisensi(penyedia_waktu=lambda: datetime(2026, 12, 8, 18, 30, 0))
+        self.assertEqual(mgr.waktu_tunggu_reset(), (5, 30))
+        self.assertEqual(mgr.teks_waktu_tunggu_reset(), "5 jam 30 menit")
+
 
 class TestKeamananRahasiaDanEnv(unittest.TestCase):
     """Memastikan .env terlindungi di .gitignore dan tidak ada API key bocor di kode."""
