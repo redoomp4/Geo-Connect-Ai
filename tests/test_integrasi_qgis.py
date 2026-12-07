@@ -31,8 +31,8 @@ from qgis.PyQt.QtCore import QVariant
 from geoconnect_ai.core.anomali_app import deteksi_anomali_app
 from geoconnect_ai.core.config import HasilPipeline, PipelineConfig, ToleransiConfig
 from geoconnect_ai.core.dangling import deteksi_dangling, sambung_dangling
-from geoconnect_ai.core.exporter import cek_dukungan_tulis_gdb, ekspor_layer
-from geoconnect_ai.core.layer_group import kelompokkan_layer
+from geoconnect_ai.core.exporter import cek_dukungan_tulis_gdb, ekspor_layer, ekspor_semua_hasil
+from geoconnect_ai.core.layer_group import kelompokkan_layer, tentukan_nama_master
 from geoconnect_ai.core.nearest import cari_terdekat
 from geoconnect_ai.core.pipeline import jalankan_pipeline
 from geoconnect_ai.core.reporter import buat_laporan_excel, buat_ringkasan_teks
@@ -449,6 +449,60 @@ class TestDangling(unittest.TestCase):
         self.assertGreater(hasil_sambung.jumlah_tidak_tersambung, 0)
         self.assertIsNotNone(hasil_sambung.layer_hasil)
 
+    def test_dangling_batas_tepat_dan_luar_toleransi(self):
+        """Uji coba batas toleransi dangling: tepat 8.0 m tersambung, 8.5 m tidak tersambung."""
+        gardu = [buat_fitur_titik(1, 0.0, 0.0, "G-01")]
+        jtr1 = buat_fitur_garis(1, [(0.0, 0.0), (50.0, 0.0)], "JTR-01")
+        jtr_tepat = buat_fitur_garis(2, [(58.0, 0.0), (100.0, 0.0)], "JTR-TEPAT")
+        jtr_luar = buat_fitur_garis(3, [(108.5, 0.0), (150.0, 0.0)], "JTR-LUAR")
+
+        dangling_list = deteksi_dangling(
+            [jtr1, jtr_tepat, jtr_luar], gardu, epsilon_m=0.05, field_id_jtr="ID", field_id_gardu="ID"
+        )
+        hasil = sambung_dangling(
+            dangling_list, [jtr1, jtr_tepat, jtr_luar], toleransi_m=8.0, field_id_jtr="ID", crs=self.crs
+        )
+        tersambung_ids = {d["id_jtr"] for d in hasil.detail_dangling if d["status"] == "TERSAMBUNG"}
+        gagal_ids = {d["id_jtr"] for d in hasil.detail_dangling if d["status"] == "TIDAK"}
+        self.assertIn("JTR-TEPAT", tersambung_ids)
+        self.assertIn("JTR-LUAR", gagal_ids)
+
+    def test_dangling_input_kosong_tidak_error(self):
+        """Uji coba input kosong pada deteksi & penyambungan dangling."""
+        self.assertEqual(deteksi_dangling([], [], epsilon_m=0.05), [])
+        hasil = sambung_dangling([], [], toleransi_m=8.0, crs=self.crs)
+        self.assertEqual(hasil.jumlah_terdeteksi, 0)
+        self.assertEqual(hasil.jumlah_tersambung, 0)
+
+
+class TestValidatorQGIS(unittest.TestCase):
+    """Pengujian beberapa skenario validasi layer (validator.py)."""
+
+    def test_validasi_data_valid_dan_bermasalah(self):
+        lyr = QgsVectorLayer("LineString?crs=EPSG:32750", "JTR_Uji_Val", "memory")
+        pr = lyr.dataProvider()
+        pr.addAttributes([QgsField("ID", QVariant.String, len=20)])
+        lyr.updateFields()
+
+        f_valid = buat_fitur_garis(1, [(0.0, 0.0), (20.0, 0.0)], "J-01")
+        f_dup = buat_fitur_garis(2, [(0.0, 0.0), (20.0, 0.0)], "J-01")
+        f_zero = buat_fitur_garis(3, [(5.0, 5.0), (5.0, 5.0)], "J-ZERO")
+        f_null = QgsFeature(lyr.fields())
+        f_null.setAttributes(["J-NULL"])
+        pr.addFeatures([f_valid, f_dup, f_zero, f_null])
+
+        hv = validasi_data(lyr, "JTR", "ID")
+        self.assertEqual(len(hv.valid), 1)
+        self.assertEqual(len(hv.bermasalah), 3)
+
+    def test_validasi_layer_kosong_dan_none(self):
+        hv_none = validasi_data(None, "APP")
+        self.assertEqual(len(hv_none.valid), 0)
+        lyr_empty = QgsVectorLayer("Point?crs=EPSG:32750", "APP_Empty", "memory")
+        hv_emp = validasi_data(lyr_empty, "APP")
+        self.assertEqual(len(hv_emp.valid), 0)
+        self.assertEqual(len(hv_emp.bermasalah), 0)
+
 
 class TestAnomaliAppDanUsulanSLTR(unittest.TestCase):
     """Pengujian deteksi anomali APP dan usulan SLTR ke jaringan aktif (anomali_app.py & usulan.py)."""
@@ -496,6 +550,29 @@ class TestAnomaliAppDanUsulanSLTR(unittest.TestCase):
         self.assertEqual(detail_usul["APP-02"]["id_target"], "JTR-AKTIF")
         self.assertAlmostEqual(detail_usul["APP-02"]["jarak_m"], 12.0, places=2)
 
+    def test_anomali_batas_tepat_cover_dan_usulan(self):
+        """Uji coba batas tepat: 0.5m ADA, 50.0m dapat usulan, 50.1m tanpa usulan."""
+        jtr = [buat_fitur_garis(1, [(0.0, 0.0), (100.0, 0.0)], "JTR-01")]
+        apps = [
+            buat_fitur_titik(1, 10.0, 0.5, "APP-BATAS-ADA"),
+            buat_fitur_titik(2, 20.0, 50.0, "APP-BATAS-USUL"),
+            buat_fitur_titik(3, 30.0, 50.1, "APP-LUAR-USUL"),
+        ]
+        anom = deteksi_anomali_app(apps, jtr, app_cover_m=0.5, field_id_app="ID", field_id_jaringan="ID", crs=self.crs)
+        self.assertEqual(anom.jumlah_ada, 1)
+        self.assertEqual(anom.jumlah_tidak_ada, 2)
+
+        usul = buat_sltr_usulan(anom.detail_app, jtr, app_usulan_maks_m=50.0, field_id_jaringan="ID", crs=self.crs)
+        self.assertEqual(usul.jumlah_usulan, 1)
+        self.assertEqual(usul.jumlah_tanpa_usulan, 1)
+
+    def test_anomali_dan_usulan_input_kosong(self):
+        """Uji coba input kosong pada deteksi anomali APP dan pembuatan SLTR usulan."""
+        anom = deteksi_anomali_app([], [], app_cover_m=0.5, crs=self.crs)
+        self.assertEqual(anom.jumlah_total, 0)
+        usul = buat_sltr_usulan([], [], app_usulan_maks_m=50.0, crs=self.crs)
+        self.assertEqual(usul.jumlah_usulan, 0)
+
 
 class TestStylerDanLayerGroup(unittest.TestCase):
     """Pengujian penerapan style dan pengelompokan layer tree (styler.py & layer_group.py)."""
@@ -534,6 +611,31 @@ class TestStylerDanLayerGroup(unittest.TestCase):
         self.assertEqual(child_layers[0].name(), "APP Anomali")
         self.assertEqual(child_layers[1].name(), "SLTR Final")
         self.assertEqual(child_layers[2].name(), "JTR Final")
+
+    def test_semua_styler_dan_layer_none(self):
+        """Uji coba styler dangling/gardu/tiang serta keamanan saat menerima None."""
+        lyr_dang = QgsVectorLayer("LineString?crs=EPSG:32750", "Dangling", "memory")
+        self.assertTrue(terapkan_style_dangling(lyr_dang))
+        self.assertFalse(terapkan_style_dangling(None))
+        self.assertFalse(terapkan_style_app_anomali(None))
+        self.assertFalse(terapkan_style_gardu(None))
+        self.assertFalse(terapkan_style_tiang(None))
+
+    def test_tentukan_nama_master_dan_replace_group(self):
+        """Uji coba deteksi prefix nama master dan penggantian grup tanpa duplikat."""
+        l1 = QgsVectorLayer("Point?crs=EPSG:32750", "KRO0044_APP", "memory")
+        l2 = QgsVectorLayer("LineString?crs=EPSG:32750", "KRO0044_JTR", "memory")
+        self.assertEqual(tentukan_nama_master([l1, l2]), "KRO0044")
+        self.assertEqual(tentukan_nama_master([]), "GeoConnect-AI")
+
+        prj = QgsProject.instance()
+        kelompokkan_layer(l2, None, l1, None, project=prj, nama_master="KRO0044")
+        l1_b = QgsVectorLayer("Point?crs=EPSG:32750", "KRO0044_APP", "memory")
+        l2_b = QgsVectorLayer("LineString?crs=EPSG:32750", "KRO0044_JTR", "memory")
+        g2 = kelompokkan_layer(l2_b, None, l1_b, None, project=prj, nama_master="KRO0044")
+        self.assertEqual(g2.name(), "KRO0044_done")
+        jumlah_grup_sama = sum(1 for c in prj.layerTreeRoot().children() if c.name() == "KRO0044_done")
+        self.assertEqual(jumlah_grup_sama, 1)
 
 
 class TestExporterDanReporter(unittest.TestCase):
@@ -605,6 +707,32 @@ class TestExporterDanReporter(unittest.TestCase):
         self.assertTrue(
             os.path.exists(laporan_file) or os.path.exists(os.path.join(self.temp_dir, "laporan_hasil.csv"))
         )
+
+    def test_ekspor_shapefile_dan_semua_hasil(self):
+        """Uji coba ekspor ESRI Shapefile serta ekspor multi-layer via ekspor_semua_hasil."""
+        lyr = QgsVectorLayer("Point?crs=EPSG:32750", "Uji_SHP", "memory")
+        lyr.dataProvider().addAttributes([QgsField("ID", QVariant.String, len=10)])
+        lyr.updateFields()
+        lyr.dataProvider().addFeatures([buat_fitur_titik(1, 10.0, 10.0, "A-01")])
+
+        shp_path = os.path.join(self.temp_dir, "uji_ekspor.shp")
+        ok_shp, _ = ekspor_layer(lyr, shp_path, "SHP")
+        self.assertTrue(ok_shp)
+        self.assertTrue(os.path.exists(shp_path))
+
+        hp = HasilPipeline(layer_app_anomali=lyr)
+        res_all = ekspor_semua_hasil(hp, os.path.join(self.temp_dir, "semua.gpkg"), "GPKG")
+        self.assertIn("APP_Anomali", res_all)
+        self.assertTrue(res_all["APP_Anomali"][0])
+
+    def test_ekspor_layer_invalid_dan_laporan_kosong(self):
+        """Uji coba ketahanan saat layer ekspor None dan ringkasan hasil kosong."""
+        ok, msg = ekspor_layer(None, os.path.join(self.temp_dir, "x.gpkg"), "GPKG")
+        self.assertFalse(ok)
+        self.assertIn("tidak valid", msg.lower())
+
+        teks_kosong = buat_ringkasan_teks(HasilPipeline())
+        self.assertIn("RINGKASAN HASIL OTOMATISASI TOPOLOGI", teks_kosong)
 
 
 class TestPipelineDanUI(unittest.TestCase):
@@ -692,6 +820,40 @@ class TestPipelineDanUI(unittest.TestCase):
         # Tombol jalankan default disable jika layer belum dipilih
         self.assertFalse(dlg.btn_jalankan.isEnabled())
         dlg.close()
+
+    def test_ui_kuota_lisensi_dan_tombol_bayar(self):
+        """UI wajib menampilkan badge kuota 5x, tombol Upgrade Pro, dan mengaktifkan lisensi."""
+        QgsProject.instance().removeAllMapLayers()
+        dlg = GeoConnectAIDialog()
+        try:
+            dlg.manajer_lisensi.reset_kuota_untuk_uji()
+            dlg._perbarui_tampilan_lisensi()
+            self.assertIn("5/5", dlg.lbl_lisensi.text())
+            self.assertEqual(dlg.btn_bayar.text(), "Upgrade Pro / Beli Lisensi")
+            self.assertTrue(dlg._overlay_kunci.isHidden())
+            self.assertTrue(dlg._content_container.isEnabled())
+            self.assertIsNone(dlg._content_container.graphicsEffect())
+
+            for _ in range(5):
+                dlg.manajer_lisensi.catat_pemakaian()
+            dlg._perbarui_tampilan_lisensi()
+            self.assertIn("0/5", dlg.lbl_lisensi.text())
+            self.assertFalse(dlg.manajer_lisensi.boleh_jalankan())
+            self.assertFalse(dlg._overlay_kunci.isHidden())
+            self.assertFalse(dlg._content_container.isEnabled())
+            self.assertIsNotNone(dlg._content_container.graphicsEffect())
+
+            ok, _ = dlg.manajer_lisensi.aktivasi_lisensi("GC-PRO-2026-PLN1")
+            self.assertTrue(ok)
+            dlg._perbarui_tampilan_lisensi()
+            self.assertIn("PRO", dlg.lbl_lisensi.text())
+            self.assertTrue(dlg.manajer_lisensi.boleh_jalankan())
+            self.assertTrue(dlg._overlay_kunci.isHidden())
+            self.assertTrue(dlg._content_container.isEnabled())
+            self.assertIsNone(dlg._content_container.graphicsEffect())
+        finally:
+            dlg.manajer_lisensi.reset_kuota_untuk_uji()
+            dlg.close()
 
 
 class TestDatasetAsliSBJ0045(unittest.TestCase):

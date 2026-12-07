@@ -32,7 +32,13 @@ def buat_paket_zip():
             dirs[:] = [d for d in dirs if d != "__pycache__" and not d.startswith(".")]
 
             for file in files:
-                if file.endswith((".pyc", ".pyo", ".pyd")):
+                file_low = file.lower()
+                if (
+                    file_low.endswith((".pyc", ".pyo", ".pyd", ".key", ".pem", ".p12", ".pfx"))
+                    or file_low.startswith(".env")
+                    or "secret" in file_low
+                    or "credentials" in file_low
+                ):
                     continue
 
                 full_path = os.path.join(root, file)

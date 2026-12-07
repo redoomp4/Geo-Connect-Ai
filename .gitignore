@@ -48,3 +48,15 @@ detail.md
 design.md
 anti-slop/
 scratch/
+
+# Rahasia, environment variables, & kunci API (JANGAN PERNAH di-commit)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*secret*
+*credentials*.json
+service-account*.json

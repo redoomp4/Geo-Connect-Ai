@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout Sandbox | GeoConnect-AI Pro</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --accent: #059669;
+      --sandbox-bg: #fffbeb;
+      --sandbox-ink: #b45309;
+      --sandbox-border: #fde68a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .checkout-card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+    .sandbox-badge {
+      display: inline-block;
+      background: var(--sandbox-bg);
+      color: var(--sandbox-ink);
+      border: 1px solid var(--sandbox-border);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      line-height: 1.3;
+    }
+    .subtitle {
+      margin: 0 0 20px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .order-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .order-title { font-weight: 700; font-size: 14px; }
+    .order-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .order-price { font-size: 18px; font-weight: 700; color: var(--primary); white-space: nowrap; }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    input[type="text"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 14px;
+      margin-bottom: 14px;
+      background: #fff;
+      color: var(--ink);
+    }
+    .methods {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .method-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .method-item:has(input:checked) {
+      border-color: var(--primary);
+      background: #eff6ff;
+      font-weight: 600;
+    }
+    .btn {
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: var(--primary);
+    }
+    .btn:hover { background: var(--primary-hover); }
+    .btn:disabled { background: #94a3b8; cursor: wait; }
+    .receipt {
+      display: none;
+      margin-top: 18px;
+      padding: 16px;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 8px;
+    }
+    .receipt.visible { display: block; }
+    .receipt-head {
+      font-weight: 700;
+      color: #047857;
+      margin-bottom: 6px;
+      font-size: 15px;
+    }
+    .license-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .license-code {
+      flex: 1;
+      padding: 9px 12px;
+      font-family: Consolas, monospace;
+      font-size: 15px;
+      font-weight: 700;
+      background: #fff;
+      border: 1px solid #6ee7b7;
+      border-radius: 6px;
+      color: var(--ink);
+    }
+    .btn-copy {
+      padding: 9px 14px;
+      border: none;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .copy-note {
+      font-size: 12px;
+      color: #065f46;
+      margin: 8px 0 0;
+    }
+    .footer-note {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="checkout-card">
+    <span class="sandbox-badge">SANDBOX MODE (Simulasi Pembayaran Aman)</span>
+    <h1>Upgrade GeoConnect-AI Pro</h1>
+    <p class="subtitle">Halaman simulasi pembayaran untuk demo tanpa transaksi uang sungguhan dan tanpa API Key di sisi klien.</p>
+
+    <div class="order-box">
+      <div>
+        <div class="order-title">Lisensi GeoConnect-AI Pro (Unlimited)</div>
+        <div class="order-desc">Membuka kunci kuota 5x gratis menjadi akses tak terbatas di QGIS.</div>
+      </div>
+      <div class="order-price">Rp 0 (Sandbox)</div>
+    </div>
+
+    <form id="sandbox-form">
+      <label for="buyer-name">Nama / Instansi Pembeli</label>
+      <input id="buyer-name" type="text" value="PT PLN UID Kaltimtara" required>
+
+      <label for="package-code">Pilih Profil Kode Lisensi Demo</label>
+      <select id="package-code">
+        <option value="GC-PRO-2026-PLN1">Paket Operator PLN (GC-PRO-2026-PLN1)</option>
+        <option value="GC-PRO-2026-ITK1">Paket Akademik ITK (GC-PRO-2026-ITK1)</option>
+        <option value="GC-PRO-DEMO-2026">Paket Demo Umum (GC-PRO-DEMO-2026)</option>
+      </select>
+
+      <label>Metode Pembayaran (Sandbox)</label>
+      <div class="methods">
+        <label class="method-item">
+          <input type="radio" name="pay_method" value="QRIS Sandbox" checked>
+          <span>QRIS Sandbox (Otomatis Lunas)</span>
+        </label>
+        <label class="method-item">
+          <input type="radio" name="pay_method" value="Virtual Account BCA Sandbox">
+          <span>Virtual Account BCA Sandbox</span>
+        </label>
+        <label class="method-item">
+          <input type="radio" name="pay_method" value="GoPay / E-Wallet Sandbox">
+          <span>GoPay / E-Wallet Sandbox</span>
+        </label>
+      </div>
+
+      <button type="submit" class="btn" id="btn-pay-sandbox">Bayar Sekarang (Simulasi Sandbox)</button>
+    </form>
+
+    <section class="receipt" id="receipt-box" aria-live="polite">
+      <div class="receipt-head">Status Transaksi: PAID (Berhasil di Sandbox)</div>
+      <div id="receipt-detail" style="font-size: 13px; color: #064e3b;"></div>
+      <div class="license-row">
+        <input type="text" id="issued-code" class="license-code" readonly>
+        <button type="button" class="btn-copy" id="btn-copy-code">Salin Kode</button>
+      </div>
+      <p class="copy-note" id="copy-note">Tempel kode ini ke kolom "Kode Lisensi" pada plugin GeoConnect-AI di QGIS, lalu klik "Aktifkan Lisensi Pro".</p>
+    </section>
+
+    <p class="footer-note">GeoConnect-AI Sandbox Checkout. Tidak ada data kartu atau server key disimpan di halaman ini.</p>
+  </main>
+
+  <script>
+    (function () {
+      var form = document.getElementById("sandbox-form");
+      var btnPay = document.getElementById("btn-pay-sandbox");
+      var receipt = document.getElementById("receipt-box");
+      var detail = document.getElementById("receipt-detail");
+      var issuedCode = document.getElementById("issued-code");
+      var btnCopy = document.getElementById("btn-copy-code");
+      var copyNote = document.getElementById("copy-note");
+
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var buyer = document.getElementById("buyer-name").value.trim() || "Operator PLN";
+        var code = document.getElementById("package-code").value;
+        var methodEl = document.querySelector('input[name="pay_method"]:checked');
+        var method = methodEl ? methodEl.value : "QRIS Sandbox";
+
+        btnPay.disabled = true;
+        btnPay.textContent = "Memverifikasi Pembayaran Sandbox...";
+
+        setTimeout(function () {
+          var trxId = "SBX-" + Date.now().toString().slice(-6);
+          detail.textContent = "ID Transaksi: " + trxId + " | Pembeli: " + buyer + " | Metode: " + method;
+          issuedCode.value = code;
+          receipt.classList.add("visible");
+          btnPay.disabled = false;
+          btnPay.textContent = "Pembayaran Sandbox Selesai";
+        }, 450);
+      });
+
+      btnCopy.addEventListener("click", function () {
+        issuedCode.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(issuedCode.value).then(function () {
+            copyNote.textContent = "Kode '" + issuedCode.value + "' disalin. Tempel di plugin QGIS lalu klik Aktifkan Lisensi Pro.";
+          });
+        } else {
+          document.execCommand("copy");
+          copyNote.textContent = "Kode '" + issuedCode.value + "' disalin. Tempel di plugin QGIS.";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
