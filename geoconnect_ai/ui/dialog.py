@@ -1625,7 +1625,9 @@ class GeoConnectAIDialog(QDialog):
         self.btn_bayar_overlay = QPushButton("Bayar via Midtrans", card)
         self.btn_bayar_overlay.setCursor(get_pointing_cursor())
         self.btn_bayar_overlay.setStyleSheet(_STYLE_BTN_BAYAR)
-        self.btn_bayar_overlay.clicked.connect(lambda: buka_halaman_pembayaran(ambil_url_pembayaran()))
+        self.btn_bayar_overlay.clicked.connect(
+            lambda: buka_halaman_pembayaran(ambil_url_pembayaran(self.manajer_lisensi.id_perangkat()))
+        )
         card_lay.addWidget(self.btn_bayar_overlay)
 
         pemisah = QFrame(card)
@@ -1748,7 +1750,7 @@ class GeoConnectAIDialog(QDialog):
         btn_chrome.setStyleSheet(_STYLE_BTN_BAYAR)
 
         def _klik_bayar_chrome():
-            target_url = ambil_url_pembayaran()
+            target_url = ambil_url_pembayaran(self.manajer_lisensi.id_perangkat())
             ok = buka_halaman_pembayaran(target_url)
             if ok:
                 self._catat_log(f"Membuka halaman pembayaran Midtrans di browser: {target_url}", "INFO_HIGHLIGHT")

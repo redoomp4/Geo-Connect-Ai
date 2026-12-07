@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface GenerateResponse {
   ok: boolean;
@@ -31,16 +31,66 @@ export function LicenseGenerator() {
   );
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-
-  useEffect(() => {
-    if (deviceParam) {
-      setDeviceId(cleanDeviceInput(deviceParam));
-    }
-  }, [deviceParam]);
+  const autoIssuedRef = useRef(false);
 
   const trxNormalized = (trxStatusParam ?? "").toLowerCase();
   const isPaid =
     trxNormalized === "settlement" || trxNormalized === "capture" || statusCodeParam === "200";
+
+  const requestLicenseCode = useCallback(
+    async (targetDevice: string) => {
+      setLoading(true);
+      setFeedback(null);
+      try {
+        const res = await fetch("/api/license/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            deviceId: targetDevice,
+            orderId: orderIdParam ?? undefined,
+            mode: "SBX",
+          }),
+        });
+        const data = (await res.json()) as GenerateResponse;
+        if (!res.ok || !data.ok || !data.code) {
+          setFeedback({
+            kind: "error",
+            text: data.message || "Gagal menerbitkan kode lisensi dari server.",
+          });
+          return;
+        }
+
+        setIssuedCode(data.code);
+        setIssuedMeta(
+          `Terikat ke perangkat ${data.deviceId} dengan token acak ${data.nonce}. Kode ini ditolak di perangkat lain.`
+        );
+        setFeedback({
+          kind: "ok",
+          text: `Kode lisensi baru (${data.mode}) berhasil diterbitkan otomatis untuk perangkat ${data.deviceId}.`,
+        });
+      } catch {
+        setFeedback({
+          kind: "error",
+          text: "Koneksi ke /api/license/generate terputus. Coba ulangi beberapa saat lagi.",
+        });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [orderIdParam]
+  );
+
+  useEffect(() => {
+    if (!deviceParam) {
+      return;
+    }
+    const cleaned = cleanDeviceInput(deviceParam);
+    setDeviceId(cleaned);
+    if (isPaid && cleaned.length >= 4 && !autoIssuedRef.current) {
+      autoIssuedRef.current = true;
+      void requestLicenseCode(cleaned);
+    }
+  }, [deviceParam, isPaid, requestLicenseCode]);
 
   const orderLabel = orderIdParam || "Mode Sandbox Langsung";
   const statusLabel = trxStatusParam
@@ -64,43 +114,7 @@ export function LicenseGenerator() {
       return;
     }
 
-    setLoading(true);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/license/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          deviceId: cleaned,
-          orderId: orderIdParam ?? undefined,
-          mode: "SBX",
-        }),
-      });
-      const data = (await res.json()) as GenerateResponse;
-      if (!res.ok || !data.ok || !data.code) {
-        setFeedback({
-          kind: "error",
-          text: data.message || "Gagal menerbitkan kode lisensi dari server.",
-        });
-        return;
-      }
-
-      setIssuedCode(data.code);
-      setIssuedMeta(
-        `Terikat ke perangkat ${data.deviceId} dengan token acak ${data.nonce}. Kode ini ditolak di perangkat lain.`
-      );
-      setFeedback({
-        kind: "ok",
-        text: `Kode lisensi baru (${data.mode}) berhasil diterbitkan untuk perangkat ${data.deviceId}.`,
-      });
-    } catch {
-      setFeedback({
-        kind: "error",
-        text: "Koneksi ke /api/license/generate terputus. Coba ulangi beberapa saat lagi.",
-      });
-    } finally {
-      setLoading(false);
-    }
+    await requestLicenseCode(cleaned);
   }
 
   async function handleCopy() {

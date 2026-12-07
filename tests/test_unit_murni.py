@@ -402,9 +402,10 @@ class TestKeamananRahasiaDanEnv(unittest.TestCase):
         try:
             url = ambil_url_pembayaran()
             self.assertTrue(
-                url.startswith("https://app.sandbox.midtrans.com/payment-links/"),
-                f"URL pembayaran default harus Midtrans Sandbox, dapat: {url}",
+                url.startswith("https://geo-connect-ai.vercel.app/bayar"),
+                f"URL pembayaran default harus portal /bayar Vercel, dapat: {url}",
             )
+            self.assertIn("device=", url)
         finally:
             if lama_url is not None:
                 os.environ["GEOCONNECT_PAYMENT_URL"] = lama_url

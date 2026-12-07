@@ -23,7 +23,7 @@ import webbrowser
 BATAS_KUOTA_GRATIS = 5
 BATAS_APP_GRATIS = 500
 BATAS_GARDU_GRATIS = 50
-URL_PEMBAYARAN_PRO = "https://app.sandbox.midtrans.com/payment-links/3b9aedf0-bd97-4a7c-9cee-ebd4a8e29a33-FfWKFSBI"
+URL_PEMBAYARAN_PRO = "https://geo-connect-ai.vercel.app/bayar"
 _KUNCI_DEV_FALLBACK = "GeoConnectAI-Dev-Local-Fallback"
 
 # Kode demo resmi untuk pengujian akademik / demo tanpa server backend
@@ -86,22 +86,35 @@ def _ambil_kunci_rahasia() -> bytes:
     return nilai.encode("utf-8")
 
 
-def ambil_url_pembayaran() -> str:
-    """Mengambil tautan checkout pembayaran: `.env` -> URL Midtrans Sandbox default -> HTML lokal."""
+def ambil_url_pembayaran(device_id: Optional[str] = None) -> str:
+    """Mengambil tautan checkout pembayaran: `.env` -> URL portal Vercel (/bayar) -> HTML lokal."""
     _muat_env_lokal()
     env_url = (os.environ.get("GEOCONNECT_PAYMENT_URL") or "").strip()
+    target = ""
     if env_url and "guardian-lab.alfian-gading.my.id" not in env_url:
-        return env_url
-    if URL_PEMBAYARAN_PRO:
-        return URL_PEMBAYARAN_PRO
-    kandidat_html = [
-        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "docs", "upgrade-pro.html")),
-        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "upgrade-pro.html")),
-    ]
-    for html_path in kandidat_html:
-        if os.path.isfile(html_path):
-            return Path(html_path).as_uri()
-    return ""
+        target = env_url
+    elif URL_PEMBAYARAN_PRO:
+        target = URL_PEMBAYARAN_PRO
+    else:
+        kandidat_html = [
+            os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "docs", "upgrade-pro.html")),
+            os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "upgrade-pro.html")),
+        ]
+        for html_path in kandidat_html:
+            if os.path.isfile(html_path):
+                target = Path(html_path).as_uri()
+                break
+
+    if not target:
+        return ""
+
+    if target.startswith(("http://", "https://")) and "device=" not in target:
+        if device_id or target.rstrip("/").endswith("/bayar"):
+            dev = _normalisasi_device_id(device_id) if device_id else ambil_id_perangkat()
+            if dev:
+                pemisah = "&" if "?" in target else "?"
+                target = f"{target}{pemisah}device={dev}"
+    return target
 
 
 def buat_kode_lisensi(nama_pemilik: str) -> str:

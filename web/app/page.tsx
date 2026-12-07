@@ -3,10 +3,6 @@ import { LicenseVerifier } from "@/components/LicenseVerifier";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
-const MIDTRANS_CHECKOUT_URL =
-  process.env.NEXT_PUBLIC_MIDTRANS_PAYMENT_URL ||
-  "https://app.sandbox.midtrans.com/payment-links/3b9aedf0-bd97-4a7c-9cee-ebd4a8e29a33-FfWKFSBI";
-
 export default function HomePage() {
   return (
     <>
@@ -27,14 +23,9 @@ export default function HomePage() {
                 <a className="btn-primary" href="/assets/geoconnect_ai.zip" download>
                   Unduh Plugin QGIS (.zip)
                 </a>
-                <a
-                  className="btn-secondary"
-                  href={MIDTRANS_CHECKOUT_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link className="btn-secondary" href="/bayar">
                   Coba Bayar Sandbox
-                </a>
+                </Link>
               </div>
 
               <dl className="fact-strip">
@@ -176,14 +167,9 @@ export default function HomePage() {
                   </ul>
                 </div>
                 <div className="action-row">
-                  <a
-                    className="btn-primary"
-                    href={MIDTRANS_CHECKOUT_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <Link className="btn-primary" href="/bayar">
                     Bayar via Midtrans Sandbox
-                  </a>
+                  </Link>
                   <Link className="btn-secondary" href="/sukses-bayar">
                     Terbitkan Kode
                   </Link>
@@ -205,6 +191,16 @@ export default function HomePage() {
 
             <div className="api-grid">
               <div className="endpoint-list">
+                <div className="endpoint-card">
+                  <div className="endpoint-head">
+                    <span className="http-method">POST</span>
+                    <span className="http-path">/api/midtrans/checkout</span>
+                  </div>
+                  <p>
+                    Membuat sesi transaksi Midtrans Snap API dengan parameter <code>callbacks.finish</code> mengarah langsung ke <code>/sukses-bayar</code> beserta ID perangkat.
+                  </p>
+                </div>
+
                 <div className="endpoint-card">
                   <div className="endpoint-head">
                     <span className="http-method">POST</span>

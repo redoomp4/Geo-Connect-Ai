@@ -3,7 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { generateDeviceLicense, verifyDeviceLicense } from "./license.ts";
-import { computeMidtransSignature, verifyMidtransWebhook } from "./midtrans.ts";
+import {
+  buildSnapTransactionPayload,
+  computeMidtransSignature,
+  verifyMidtransWebhook,
+} from "./midtrans.ts";
 
 test("generateDeviceLicense selalu menghasilkan kode unik per transaksi dan terkunci 1 device", () => {
   const devA = "A1B2C3D4";
@@ -66,6 +70,18 @@ test("verifyMidtransWebhook memvalidasi SHA-512 signature dengan akurat", () => 
     serverKey
   );
   assert.equal(bad.valid, false);
+});
+
+test("buildSnapTransactionPayload menyertakan callbacks.finish ke /sukses-bayar beserta device", () => {
+  const payload = buildSnapTransactionPayload({
+    orderId: "GC-A1B2C3D4-123",
+    grossAmount: 50000,
+    deviceId: "A1B2C3D4",
+    finishUrl: "https://geo-connect-ai.vercel.app/sukses-bayar?device=A1B2C3D4",
+  });
+  assert.equal(payload.transaction_details.order_id, "GC-A1B2C3D4-123");
+  assert.equal(payload.transaction_details.gross_amount, 50000);
+  assert.equal(payload.callbacks.finish, "https://geo-connect-ai.vercel.app/sukses-bayar?device=A1B2C3D4");
 });
 
 test("kode antarmuka web bebas em-dash dan secret hardcode", () => {

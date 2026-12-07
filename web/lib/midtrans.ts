@@ -21,6 +21,107 @@ export interface MidtransVerificationResult {
   paymentType?: string;
 }
 
+export interface SnapCheckoutInput {
+  orderId: string;
+  grossAmount: number;
+  deviceId: string;
+  finishUrl: string;
+}
+
+export interface SnapTransactionPayload {
+  transaction_details: {
+    order_id: string;
+    gross_amount: number;
+  };
+  item_details: Array<{
+    id: string;
+    price: number;
+    quantity: number;
+    name: string;
+  }>;
+  callbacks: {
+    finish: string;
+  };
+}
+
+export interface SnapTransactionResult {
+  ok: boolean;
+  token?: string;
+  redirectUrl?: string;
+  errorMessage?: string;
+}
+
+/**
+ * Menyusun payload transaksi Midtrans Snap dengan finish callback eksplisit
+ * agar setelah pembayaran selesai browser langsung kembali ke /sukses-bayar.
+ */
+export function buildSnapTransactionPayload(input: SnapCheckoutInput): SnapTransactionPayload {
+  return {
+    transaction_details: {
+      order_id: input.orderId,
+      gross_amount: input.grossAmount,
+    },
+    item_details: [
+      {
+        id: `GC-PRO-${input.deviceId}`,
+        price: input.grossAmount,
+        quantity: 1,
+        name: `GeoConnect-AI Pro (Device ${input.deviceId})`,
+      },
+    ],
+    callbacks: {
+      finish: input.finishUrl,
+    },
+  };
+}
+
+export async function createMidtransSnapTransaction(
+  input: SnapCheckoutInput,
+  serverKey: string
+): Promise<SnapTransactionResult> {
+  const cleanKey = (serverKey ?? "").trim();
+  if (!cleanKey || cleanKey.startsWith("GANTI_DENGAN_")) {
+    return {
+      ok: false,
+      errorMessage: "MIDTRANS_SERVER_KEY belum dikonfigurasi pada environment server Vercel/Next.js.",
+    };
+  }
+
+  const endpoint = cleanKey.startsWith("SB-Mid-server-")
+    ? "https://app.sandbox.midtrans.com/snap/v1/transactions"
+    : "https://app.midtrans.com/snap/v1/transactions";
+
+  const authHeader = `Basic ${Buffer.from(`${cleanKey}:`, "utf8").toString("base64")}`;
+  const payload = buildSnapTransactionPayload(input);
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: authHeader,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = (await response.json()) as {
+    token?: string;
+    redirect_url?: string;
+    error_messages?: string[];
+  };
+
+  if (!response.ok || !data.redirect_url || !data.token) {
+    const errText = data.error_messages?.join("; ") || `Midtrans HTTP ${response.status}`;
+    return { ok: false, errorMessage: errText };
+  }
+
+  return {
+    ok: true,
+    token: data.token,
+    redirectUrl: data.redirect_url,
+  };
+}
+
 /**
  * Menghitung signature_key Midtrans resmi:
  * SHA512(order_id + status_code + gross_amount + ServerKey).
