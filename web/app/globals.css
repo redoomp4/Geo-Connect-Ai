@@ -895,3 +895,14 @@ h2 {
   line-height: 1.65;
   color: var(--text-secondary);
 }
+
+.inline-link {
+  color: var(--accent-hover);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.inline-link:hover {
+  color: var(--text-primary);
+}

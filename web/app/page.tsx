@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 const FAQ_ITEMS = [
   {
     q: "Apakah perlu mengunduh ulang aplikasi QGIS untuk memakai plugin ini?",
-    a: "Tidak. Jika di komputer sudah terpasang QGIS 3.28 hingga QGIS 4, cukup unduh geoconnect_ai.zip (~143 KB) lalu pasang lewat menu Plugins > Manage and Install Plugins > Install from ZIP tanpa hak Administrator.",
+    a: "Jika di komputer sudah terpasang QGIS 3.28 hingga QGIS 4, tidak perlu install ulang. Jika belum memiliki QGIS sama sekali, unduh terlebih dahulu dari situs resmi qgis.org/download, lalu pasang geoconnect_ai.zip (~143 KB) lewat Plugins > Manage and Install Plugins > Install from ZIP.",
   },
   {
     q: "Bagaimana aturan pemakaian gratis 5x per hari dan apa bedanya dengan Pro?",
@@ -17,7 +17,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Apakah file sumber (.gdb, .gpkg, atau layer QGIS) akan ikut berubah atau rusak?",
-    a: "Tidak. Seluruh pipeline GeoConnect-AI bersifat non-destruktif: layer input hanya dibaca dan seluruh hasil perbaikan disimpan sebagai layer baru atau GeoPackage permanen tanpa menimpa file asli.",
+    a: "Tidak. Seluruh proses GeoConnect-AI membaca layer input secara aman dan menyimpan hasilnya sebagai layer baru atau berkas GeoPackage terpisah tanpa menimpa file asli.",
   },
   {
     q: "Apakah simulasi pembayaran Midtrans Sandbox memakai uang sungguhan?",
@@ -35,68 +35,67 @@ export default function HomePage() {
         <section className="band">
           <div className="container hero-grid">
             <div>
-              <h1>Rapikan Jaringan JTR, Kawasan Gardu, dan Jalur SLTR Otomatis</h1>
+              <h1>Sambung JTR ke Gardu dan SLTR ke Pelanggan dalam Satu Klik</h1>
               <p className="hero-lead">
-                GeoConnect-AI mengotomatiskan perbaikan topologi jaringan distribusi listrik berbasis PyQGIS, Union-Find, indeks spasial R-Tree, serta lisensi dinamis 1 perangkat yang terintegrasi dengan Midtrans Sandbox.
+                Berhenti merapikan ujung garis putus-putus dan mengecek titik pelanggan satu per satu secara manual. Pasang file ZIP ringan ini langsung di QGIS yang sudah ada, bersihkan topologi per gardu dalam hitungan detik, lalu simpan hasilnya tanpa mengubah data asli.
               </p>
 
               <div className="action-row">
                 <a className="btn-primary" href="/assets/geoconnect_ai.zip" download>
-                  Unduh Plugin QGIS (.zip)
+                  Unduh Plugin (.zip)
                 </a>
-                <Link className="btn-secondary" href="/#paket">
-                  Lihat Paket Pro
+                <Link className="btn-secondary" href="/#pasang">
+                  Lihat Cara Pasang
                 </Link>
               </div>
 
               <dl className="fact-strip">
                 <div className="fact-item">
-                  <dt>Suite Pengujian</dt>
-                  <dd>87 Uji Otomatis (0 Gagal)</dd>
+                  <dt>Pemasangan Praktis</dt>
+                  <dd>Pasang ZIP ~143 KB di QGIS</dd>
                 </div>
                 <div className="fact-item">
-                  <dt>Algoritma Inti</dt>
-                  <dd>Union-Find &amp; MST R-Tree</dd>
+                  <dt>Data Tetap Aman</dt>
+                  <dd>File asli tidak berubah</dd>
                 </div>
                 <div className="fact-item">
-                  <dt>Format Output</dt>
-                  <dd>GeoPackage, SHP, Excel</dd>
+                  <dt>Langsung Dicoba</dt>
+                  <dd>Gratis 5x proses tiap hari</dd>
                 </div>
               </dl>
             </div>
 
             <div className="media-frame">
               <img
-                src="/assets/geoconnect-ai-ui-mockup.png"
-                alt="Antarmuka dialog utama plugin GeoConnect-AI di QGIS"
-                width={960}
-                height={620}
+                src="/assets/geoconnect-ai-ui-mockup.png?v=2"
+                alt="Tampilan dialog GeoConnect-AI di QGIS bersama peta pratinjau dan log proses"
+                width={1470}
+                height={975}
               />
               <div className="media-caption">
-                Antarmuka GeoConnect-AI di QGIS dengan pratinjau peta Google Maps + layer aktif, log proses real-time, dan kontrol kuota harian.
+                Pilih layer gardu hingga APP di sebelah kiri, pantau peta jaringan di kanan, lalu ekspor hasil bersihnya ke GeoPackage atau Excel.
               </div>
             </div>
           </div>
         </section>
 
-        {/* 2. Bukti Hasil Peta & Algoritma Nyata */}
+        {/* 2. Bukti Hasil Peta Nyata */}
         <section id="hasil" className="band band-surface">
           <div className="container">
             <div className="section-head">
-              <h2>Hasil Pemrosesan Spasial &amp; Cara Kerja Mesin</h2>
+              <h2>Masalah Peta Jaringan yang Langsung Beres</h2>
               <p className="section-desc">
-                Seluruh geometri sumber diproses pada CRS terproyeksi berbasis meter tanpa merusak atau menimpa file asli.
+                Semua perbaikan jarak dihitung pada proyeksi meter sebelum hasil akhirnya ditulis ke layer baru.
               </p>
             </div>
 
             <div className="showcase-list">
               <article className="showcase-row">
                 <div className="showcase-copy">
-                  <h3>Auto-Snapping JTR ke Gardu Tanpa Tarikan V-Shape</h3>
+                  <h3>Ujung JTR Menempel Presisi ke Gardu Tanpa Sudut V</h3>
                   <p>
-                    Segmen JTR yang berhenti di dekat simbol gardu ditarik presisi ke titik simpul terdekat atau disambungkan menggunakan segmen penghubung lurus. Komponen terputus terhubung ulang ke gardu utama tanpa merusak kelurusan lintasan jalan.
+                    Garis JTR yang hampir menyentuh gardu ditarik lurus ke titik simpulnya tanpa menarik bagian jalan di belakangnya, dan jalur yang terputus disambungkan kembali tanpa membuat belokan patah.
                   </p>
-                  <span className="tech-note">Modul: snapping.py + graph_builder.py</span>
                 </div>
                 <div className="media-frame showcase-media">
                   <img
@@ -110,11 +109,10 @@ export default function HomePage() {
 
               <article className="showcase-row is-reversed">
                 <div className="showcase-copy">
-                  <h3>Pembentukan Batas Kawasan Gardu &amp; Penyaringan Lintas Wilayah</h3>
+                  <h3>Aset Wilayah Tetangga Tidak Lagi Ikut Terbawa</h3>
                   <p>
-                    Sistem mengelompokkan komponen graf yang terhubung secara topologis dengan setiap gardu, menyaring fitur salah wilayah pada dataset gabungan, serta memetakan area suplai tiap gardu secara terstruktur.
+                    Pada file proyek gabungan yang memuat banyak gardu, fitur yang berada di luar kawasan fisik gardu tujuan disaring keluar dan dikelompokkan rapi ke dalam Layer Group masing-masing.
                   </p>
-                  <span className="tech-note">Modul: kawasan.py + validator.py</span>
                 </div>
                 <div className="media-frame showcase-media">
                   <img
@@ -128,11 +126,10 @@ export default function HomePage() {
 
               <article className="showcase-row">
                 <div className="showcase-copy">
-                  <h3>SLTR Berantai Adaptif &amp; Deteksi Anomali APP</h3>
+                  <h3>Pelanggan Terpencil Tersambung Rapi Mengikuti Arah Tiang</h3>
                   <p>
-                    APP (kWh meter) terpencil disambungkan secara berantai menuju titik tiang terdekat menggunakan model skor kemiringan, penalti sudut belok, dan bobot jarak yang menyesuaikan kerapatan jaringan secara otomatis.
+                    Titik kWh meter yang masih merah otomatis dicarikan rute SLTR menuju tiang terdekat secara berantai, menghindari garis menyilang dan langsung menandai pelanggan yang berhasil tersambung hijau.
                   </p>
-                  <span className="tech-note">Modul: sltr_berantai.py + anomali_app.py</span>
                 </div>
                 <div className="media-frame showcase-media">
                   <img
@@ -151,23 +148,23 @@ export default function HomePage() {
         <section id="paket" className="band">
           <div className="container">
             <div className="section-head">
-              <h2>Model Freemium &amp; Lisensi 1 Perangkat</h2>
+              <h2>Gratis untuk Uji Lapangan, Pro untuk Data Master Penuh</h2>
               <p className="section-desc">
-                Operator dapat langsung menguji fitur pada dataset kecil secara gratis sebelum membuka kapasitas data master penuh.
+                Coba langsung di komputer kerja Anda tanpa registrasi akun, lalu aktifkan lisensi perangkat saat menangani data berukuran besar.
               </p>
             </div>
 
             <div className="plans-grid">
               <div className="plan-card">
                 <div>
-                  <span className="plan-label">Paket Uji Coba Harian</span>
+                  <span className="plan-label">Pemakaian Harian</span>
                   <h3 className="panel-title">Gratis (Default)</h3>
                   <p className="plan-price">Rp 0 / hari</p>
                   <ul className="plan-list">
-                    <li>Kuota 5 kali eksekusi pipeline setiap hari</li>
-                    <li>Pulih otomatis kembali ke 5 kuota pukul 00:00 waktu lokal</li>
-                    <li>Mendukung dataset uji hingga 500 APP dan 50 Gardu</li>
-                    <li>Ekspor lengkap ke GeoPackage, Shapefile, GeoJSON, dan Excel</li>
+                    <li>Kuota 5 kali proses setiap hari</li>
+                    <li>Pulih kembali menjadi 5/5 setiap pukul 00:00</li>
+                    <li>Cocok untuk uji per gardu hingga 500 APP dan 50 Gardu</li>
+                    <li>Ekspor ke GeoPackage, Shapefile, GeoJSON, dan Excel</li>
                   </ul>
                 </div>
                 <a className="btn-secondary" href="/assets/geoconnect_ai.zip" download>
@@ -181,10 +178,10 @@ export default function HomePage() {
                   <h3 className="panel-title">GeoConnect-AI Pro</h3>
                   <p className="plan-price">Akses Penuh (1 Device)</p>
                   <ul className="plan-list">
-                    <li>Eksekusi pipeline tanpa batas kuota harian</li>
-                    <li>Membuka pemrosesan data master berskala penuh (&gt; 500 APP / &gt; 50 Gardu)</li>
-                    <li>Kode lisensi berubah acak tiap transaksi dan terkunci ke 1 ID perangkat</li>
-                    <li>Pembayaran terhubung langsung ke Midtrans Snap Sandbox</li>
+                    <li>Proses berulang kali tanpa batas kuota harian</li>
+                    <li>Bebas memproses data master besar (&gt; 500 APP / &gt; 50 Gardu)</li>
+                    <li>Kode lisensi unik per transaksi dan terikat pada 1 ID perangkat</li>
+                    <li>Pembayaran langsung dari dialog plugin lewat Midtrans Sandbox</li>
                   </ul>
                 </div>
                 <div className="action-row">
@@ -201,32 +198,41 @@ export default function HomePage() {
         <section id="pasang" className="band band-surface">
           <div className="container">
             <div className="section-head">
-              <h2>Pemasangan Cepat pada QGIS yang Sudah Ada</h2>
+              <h2>Terpasang di QGIS Anda dalam Tiga Langkah</h2>
               <p className="section-desc">
-                Operator tidak perlu mengunduh ulang installer QGIS penuh; cukup pasang berkas plugin ZIP sebesar ~143 KB.
+                Belum punya aplikasi QGIS di komputer? Unduh installer resmi gratisnya terlebih dahulu di{" "}
+                <a
+                  className="inline-link"
+                  href="https://qgis.org/download/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  situs resmi QGIS (qgis.org/download)
+                </a>
+                . Jika sudah terpasang, lanjutkan pemasangan plugin di bawah ini.
               </p>
             </div>
 
             <div className="steps-grid">
               <div className="step-card">
                 <span className="step-num">01</span>
-                <h3>Unduh Paket Plugin</h3>
+                <h3>Siapkan QGIS &amp; Unduh ZIP</h3>
                 <p>
-                  Unduh <code>geoconnect_ai.zip</code> langsung dari portal ini tanpa perlu mengekstrak arsipnya secara manual.
+                  Pastikan QGIS 3.28 hingga QGIS 4 sudah terpasang, lalu unduh <code>geoconnect_ai.zip</code> tanpa mengekstrak isinya.
                 </p>
               </div>
               <div className="step-card">
                 <span className="step-num">02</span>
-                <h3>Pasang dari QGIS</h3>
+                <h3>Install dari Menu QGIS</h3>
                 <p>
                   Buka <strong>Plugins &gt; Manage and Install Plugins &gt; Install from ZIP</strong> lalu pilih berkas yang baru diunduh.
                 </p>
               </div>
               <div className="step-card">
                 <span className="step-num">03</span>
-                <h3>Jalankan atau Aktivasi Pro</h3>
+                <h3>Pilih Layer &amp; Jalankan</h3>
                 <p>
-                  Gunakan 5x/hari secara gratis, atau klik <strong>Upgrade Pro</strong> di plugin untuk checkout via Midtrans dan mengaktifkan kode perangkat.
+                  Buka ikon GeoConnect-AI di toolbar, ketik kode gardu atau pilih layer aktif, lalu klik <strong>Jalankan Proses</strong>.
                 </p>
               </div>
             </div>
@@ -258,9 +264,9 @@ export default function HomePage() {
         <section className="band band-inverse">
           <div className="container closing-inner">
             <div>
-              <h2>Siap Menguji GeoConnect-AI di QGIS Anda?</h2>
+              <h2>Rapikan Data Peta Gardu Anda Hari Ini</h2>
               <p>
-                Pasang plugin di QGIS 3 atau QGIS 4 dalam hitungan detik, coba 5x gratis setiap hari, atau buka akses Pro untuk data master penuh.
+                Unduh file ZIP pluginnya, pasang di QGIS yang sudah ada, dan uji langsung hasilnya pada layer jaringan Anda.
               </p>
             </div>
             <div className="action-row">
