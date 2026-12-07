@@ -65,4 +65,12 @@ service-account*.json
 web/node_modules/
 web/.next/
 web/out/
+web/tsconfig.tsbuildinfo
 !web/.env.example
+
+# Dokumen tugas kuliah, laporan testing, & diagram UML (tetap disimpan lokal saja)
+Laporan_Testing_*
+ConceptWars_Testing.xlsx
+Softwate Testing IPPL.xlsx
+*.drawio.html
+tools/buat_laporan_*.py
