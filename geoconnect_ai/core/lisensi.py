@@ -20,7 +20,7 @@ import webbrowser
 BATAS_KUOTA_GRATIS = 5
 BATAS_APP_GRATIS = 500
 BATAS_GARDU_GRATIS = 50
-URL_PEMBAYARAN_PRO = "https://guardian-lab.alfian-gading.my.id/upgrade-pro"
+URL_PEMBAYARAN_PRO = "https://app.sandbox.midtrans.com/payment-links/4c439a39-7925-46e4-89b0-e0ff3e2841c5-VHQLyxaW"
 _KUNCI_DEV_FALLBACK = "GeoConnectAI-Dev-Local-Fallback"
 
 # Kode demo resmi untuk pengujian akademik / demo tanpa server backend
@@ -72,11 +72,13 @@ def _ambil_kunci_rahasia() -> bytes:
 
 
 def ambil_url_pembayaran() -> str:
-    """Mengambil tautan checkout pembayaran: `.env` -> halaman Sandbox lokal -> URL default."""
+    """Mengambil tautan checkout pembayaran: `.env` -> URL Midtrans Sandbox default -> HTML lokal."""
     _muat_env_lokal()
     env_url = (os.environ.get("GEOCONNECT_PAYMENT_URL") or "").strip()
     if env_url and "guardian-lab.alfian-gading.my.id" not in env_url:
         return env_url
+    if URL_PEMBAYARAN_PRO:
+        return URL_PEMBAYARAN_PRO
     kandidat_html = [
         os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "docs", "upgrade-pro.html")),
         os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "upgrade-pro.html")),
@@ -84,7 +86,7 @@ def ambil_url_pembayaran() -> str:
     for html_path in kandidat_html:
         if os.path.isfile(html_path):
             return Path(html_path).as_uri()
-    return env_url or URL_PEMBAYARAN_PRO
+    return ""
 
 
 def buat_kode_lisensi(nama_pemilik: str) -> str:

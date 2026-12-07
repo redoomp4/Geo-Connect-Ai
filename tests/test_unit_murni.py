@@ -347,7 +347,10 @@ class TestKeamananRahasiaDanEnv(unittest.TestCase):
         lama_url = os.environ.pop("GEOCONNECT_PAYMENT_URL", None)
         try:
             url = ambil_url_pembayaran()
-            self.assertIn("upgrade-pro.html", url)
+            self.assertTrue(
+                url.startswith("https://app.sandbox.midtrans.com/payment-links/"),
+                f"URL pembayaran default harus Midtrans Sandbox, dapat: {url}",
+            )
         finally:
             if lama_url is not None:
                 os.environ["GEOCONNECT_PAYMENT_URL"] = lama_url
