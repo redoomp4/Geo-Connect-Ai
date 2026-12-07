@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Reveal } from "@/components/Reveal";
 
 interface CheckoutResponse {
   ok: boolean;
@@ -142,7 +143,7 @@ export function CheckoutLauncher() {
   /* 1. Tampilan Penerbitan Kode HANYA setelah Midtrans callback membawa order_id & sig terverifikasi */
   if (isPaidCallback) {
     return (
-      <>
+      <Reveal>
         <section className="section-head" aria-labelledby="judul-bayar-lunas">
           <div className={errorMsg ? "status-pill is-sandbox" : "status-pill is-paid"}>
             {errorMsg ? "Menunggu Verifikasi Pembayaran" : "Pembayaran Terverifikasi Lunas"}
@@ -236,14 +237,15 @@ export function CheckoutLauncher() {
             </ol>
           </aside>
         </div>
-      </>
+      </Reveal>
     );
   }
 
   /* 2. Akses langsung dari browser tanpa tombol plugin QGIS ditolak secara bersih */
   if (!isFromQgis) {
     return (
-      <section className="panel-card" aria-labelledby="judul-terbatas">
+      <Reveal>
+        <section className="panel-card" aria-labelledby="judul-terbatas">
         <div className="status-pill is-sandbox">Akses Terbatas</div>
         <h1 id="judul-terbatas">Buka Pembayaran Langsung dari Plugin QGIS</h1>
         <p className="panel-subtitle">
@@ -264,13 +266,14 @@ export function CheckoutLauncher() {
             Kembali ke Beranda
           </Link>
         </div>
-      </section>
+        </section>
+      </Reveal>
     );
   }
 
   /* 3. Tampilan Checkout ketika dibuka sah dari tombol plugin QGIS (?device=...&src=qgis) */
   return (
-    <>
+    <Reveal>
       <section className="section-head" aria-labelledby="judul-bayar">
         <div className="status-pill is-sandbox">Midtrans Snap API (Sandbox)</div>
         <h1 id="judul-bayar">Upgrade ke Lisensi GeoConnect-AI Pro</h1>
@@ -355,6 +358,6 @@ export function CheckoutLauncher() {
           </ol>
         </aside>
       </div>
-    </>
+    </Reveal>
   );
 }
