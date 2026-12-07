@@ -6,7 +6,7 @@ Form 2-kolom native QGIS sesuai rancangan desain:
 - Bar Bawah: Teks Status dinamis dan tombol aksi (Jalankan Proses, Ekspor, Laporan, Batal)
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 import os
 from typing import Optional
 
@@ -35,7 +35,7 @@ try:
         from qgis.gui import QgsMapCanvas
     except ImportError:
         QgsMapCanvas = None
-    from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QCoreApplication
+    from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QCoreApplication, QTimer
     from qgis.PyQt.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPen, QPolygonF, QTextCharFormat
     from qgis.PyQt.QtWidgets import (
         QApplication,
@@ -1697,38 +1697,121 @@ class GeoConnectAIDialog(QDialog):
             self._overlay_kunci.setGeometry(self.rect())
 
     def _buka_dialog_pembayaran(self):
-        """Membuka jendela pembayaran Pro (link Midtrans di browser) dan aktivasi kode lisensi."""
+        """Membuka jendela pembayaran Pro dengan widget kuota & jam hitung mundur reset."""
         dlg = QDialog(self)
-        dlg.setWindowTitle("Aktivasi Lisensi GeoConnect-AI Pro")
-        dlg.resize(470, 360)
+        dlg.setWindowTitle("Upgrade GeoConnect-AI Pro")
+        dlg.resize(440, 355)
         dlg.setStyleSheet("QDialog { background-color: #FFFFFF; }")
         v_lay = QVBoxLayout(dlg)
-        v_lay.setContentsMargins(22, 20, 22, 20)
+        v_lay.setContentsMargins(20, 18, 20, 18)
         v_lay.setSpacing(12)
 
-        if self.manajer_lisensi.is_pro():
-            info_teks = (
-                f"<b>Status: Lisensi Pro Aktif</b> ({self.manajer_lisensi.pemilik_lisensi()})<br>"
-                "Akses penuh tanpa batas aktif untuk perangkat yang terdaftar di bawah ini."
+        is_pro = self.manajer_lisensi.is_pro()
+
+        # Baris 2 Widget Stat: Kiri = Sisa Kuota, Kanan = Widget Jam Reset / Masa Aktif
+        cards_row = QHBoxLayout()
+        cards_row.setSpacing(10)
+
+        card_kuota = QFrame(dlg)
+        card_kuota.setObjectName("kartuSisaKuota")
+        if is_pro:
+            card_kuota.setStyleSheet(
+                "QFrame#kartuSisaKuota { background-color: #EAF7F0; border: 1px solid #B8DFC9; border-radius: 8px; }"
             )
-            bg_box, bd_box = "#EAF7F0", "#B8DFC9"
+            lbl_k_judul_col = "#0F6B3E"
+            lbl_k_val_col = "#0F6B3E"
+            k_judul = "STATUS LISENSI"
+            k_nilai = "PRO"
+            k_sub = self.manajer_lisensi.pemilik_lisensi() or "Aktif"
+            sisa = BATAS_KUOTA_GRATIS
+            bar_col = "#0F6B3E"
         else:
             sisa = self.manajer_lisensi.sisa_kuota()
-            sisa_waktu = self.manajer_lisensi.teks_waktu_tunggu_reset()
-            info_teks = (
-                f"<b>Sisa Kuota Gratis: {sisa} dari {BATAS_KUOTA_GRATIS} kali hari ini</b><br>"
-                f"Kuota pulih otomatis dalam {sisa_waktu} lagi (pukul 00:00). "
-                "Lakukan pembayaran Midtrans Sandbox lalu aktifkan kode untuk akses penuh 1 perangkat."
+            if sisa <= 0:
+                bg_k, bd_k, lbl_k_val_col, bar_col = "#FEF2F2", "#FECACA", "#991B1B", "#991B1B"
+            elif sisa == 1:
+                bg_k, bd_k, lbl_k_val_col, bar_col = "#FFF3EB", "#F0C3A5", "#9A3412", "#9A3412"
+            else:
+                bg_k, bd_k, lbl_k_val_col, bar_col = "#F7F6F6", "#E0E0DF", "#201F20", "#2E5BFF"
+            card_kuota.setStyleSheet(
+                f"QFrame#kartuSisaKuota {{ background-color: {bg_k}; border: 1px solid {bd_k}; border-radius: 8px; }}"
             )
-            bg_box, bd_box = "#F7F6F6", "#E0E0DF"
+            lbl_k_judul_col = "#606060"
+            k_judul = "SISA KUOTA HARI INI"
+            k_nilai = f"{sisa}/{BATAS_KUOTA_GRATIS}"
+            k_sub = "Proses gratis tersisa"
 
-        lbl_info = QLabel(info_teks, dlg)
-        lbl_info.setWordWrap(True)
-        lbl_info.setStyleSheet(
-            f"font-size: 12px; color: #201F20; background-color: {bg_box}; "
-            f"border: 1px solid {bd_box}; border-radius: 6px; padding: 10px 12px;"
+        lay_k = QVBoxLayout(card_kuota)
+        lay_k.setContentsMargins(14, 12, 14, 12)
+        lay_k.setSpacing(4)
+
+        lbl_k_top = QLabel(k_judul, card_kuota)
+        lbl_k_top.setStyleSheet(f"font-size: 10px; font-weight: 700; color: {lbl_k_judul_col}; border: none; background: transparent;")
+        lay_k.addWidget(lbl_k_top)
+
+        lbl_k_num = QLabel(k_nilai, card_kuota)
+        lbl_k_num.setStyleSheet(f"font-size: 22px; font-weight: 700; color: {lbl_k_val_col}; border: none; background: transparent;")
+        lay_k.addWidget(lbl_k_num)
+
+        bar_k = QProgressBar(card_kuota)
+        bar_k.setRange(0, BATAS_KUOTA_GRATIS)
+        bar_k.setValue(BATAS_KUOTA_GRATIS if is_pro else sisa)
+        bar_k.setTextVisible(False)
+        bar_k.setFixedHeight(5)
+        bar_k.setStyleSheet(
+            "QProgressBar { background-color: #E0E0DF; border-radius: 2px; border: none; } "
+            f"QProgressBar::chunk {{ background-color: {bar_col}; border-radius: 2px; }}"
         )
-        v_lay.addWidget(lbl_info)
+        lay_k.addWidget(bar_k)
+
+        lbl_k_bot = QLabel(k_sub, card_kuota)
+        lbl_k_bot.setStyleSheet(f"font-size: 10px; font-weight: 500; color: {lbl_k_judul_col}; border: none; background: transparent;")
+        lay_k.addWidget(lbl_k_bot)
+        cards_row.addWidget(card_kuota, 1)
+
+        # Widget Jam Reset / Masa Aktif Tersendiri
+        card_jam = QFrame(dlg)
+        card_jam.setObjectName("kartuJamReset")
+        card_jam.setStyleSheet(
+            "QFrame#kartuJamReset { background-color: #141314; border: 1px solid #2B2A2B; border-radius: 8px; }"
+        )
+        lay_j = QVBoxLayout(card_jam)
+        lay_j.setContentsMargins(14, 12, 14, 12)
+        lay_j.setSpacing(4)
+
+        lbl_j_top = QLabel("MASA AKTIF" if is_pro else "PULIH PUKUL 00:00", card_jam)
+        lbl_j_top.setStyleSheet("font-size: 10px; font-weight: 700; color: #C9C8CC; border: none; background: transparent;")
+        lay_j.addWidget(lbl_j_top)
+
+        lbl_j_clock = QLabel("Unlimited" if is_pro else "--:--:--", card_jam)
+        lbl_j_clock.setStyleSheet(
+            "font-family: Consolas, 'Courier New', monospace; font-size: 21px; font-weight: 700; "
+            "color: #FCFCFD; border: none; background: transparent;"
+        )
+        lay_j.addWidget(lbl_j_clock)
+
+        lbl_j_bot = QLabel("1 Perangkat Aktif" if is_pro else "Jam : Menit : Detik", card_jam)
+        lbl_j_bot.setStyleSheet("font-size: 10px; font-weight: 500; color: #C9C8CC; border: none; background: transparent;")
+        lay_j.addWidget(lbl_j_bot)
+        cards_row.addWidget(card_jam, 1)
+
+        v_lay.addLayout(cards_row)
+
+        if not is_pro:
+            def _perbarui_jam_reset():
+                sekarang = datetime.now()
+                tengah_malam = datetime.combine(sekarang.date() + timedelta(days=1), datetime.min.time())
+                total_detik = max(0, int((tengah_malam - sekarang).total_seconds()))
+                jam, sisa_d = divmod(total_detik, 3600)
+                menit, detik = divmod(sisa_d, 60)
+                lbl_j_clock.setText(f"{jam:02d}:{menit:02d}:{detik:02d}")
+
+            _perbarui_jam_reset()
+            timer_reset = QTimer(dlg)
+            timer_reset.setInterval(1000)
+            timer_reset.timeout.connect(_perbarui_jam_reset)
+            timer_reset.start()
+            dlg.finished.connect(timer_reset.stop)
 
         v_lay.addLayout(self._buat_baris_device_id(dlg))
 

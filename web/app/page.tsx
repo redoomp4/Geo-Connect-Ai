@@ -35,7 +35,6 @@ export default function HomePage() {
         <section className="band">
           <div className="container hero-grid">
             <div>
-              <p className="hero-kicker">Plugin QGIS 3 &amp; QGIS 4 | Topologi Jaringan Listrik</p>
               <h1>Rapikan Jaringan JTR, Kawasan Gardu, dan Jalur SLTR Otomatis</h1>
               <p className="hero-lead">
                 GeoConnect-AI mengotomatiskan perbaikan topologi jaringan distribusi listrik berbasis PyQGIS, Union-Find, indeks spasial R-Tree, serta lisensi dinamis 1 perangkat yang terintegrasi dengan Midtrans Sandbox.
