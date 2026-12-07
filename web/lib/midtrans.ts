@@ -53,7 +53,7 @@ export interface SnapTransactionResult {
 
 /**
  * Menyusun payload transaksi Midtrans Snap dengan finish callback eksplisit
- * agar setelah pembayaran selesai browser langsung kembali ke /sukses-bayar.
+ * agar setelah pembayaran selesai browser langsung kembali ke /bayar.
  */
 export function buildSnapTransactionPayload(input: SnapCheckoutInput): SnapTransactionPayload {
   return {

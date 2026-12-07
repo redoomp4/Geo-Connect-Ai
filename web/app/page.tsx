@@ -1,7 +1,29 @@
 import Link from "next/link";
-import { LicenseVerifier } from "@/components/LicenseVerifier";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+
+const FAQ_ITEMS = [
+  {
+    q: "Apakah perlu mengunduh ulang aplikasi QGIS untuk memakai plugin ini?",
+    a: "Tidak. Jika di komputer sudah terpasang QGIS 3.28 hingga QGIS 4, cukup unduh geoconnect_ai.zip (~143 KB) lalu pasang lewat menu Plugins > Manage and Install Plugins > Install from ZIP tanpa hak Administrator.",
+  },
+  {
+    q: "Bagaimana aturan pemakaian gratis 5x per hari dan apa bedanya dengan Pro?",
+    a: "Pengguna baru otomatis mendapat kuota gratis 5 kali proses setiap hari untuk dataset uji hingga 500 APP dan 50 Gardu. Kuota gratis otomatis pulih kembali ke 5/5 pada pukul 00:00 waktu komputer. Paket Pro membuka batas kuota harian sekaligus membolehkan pemrosesan data master berskala besar.",
+  },
+  {
+    q: "Apakah paket Pro memakai sistem langganan bulanan?",
+    a: "Tidak. Model lisensi Pro adalah sekali bayar per 1 ID perangkat, bukan tagihan langganan berulang. Saat diaktifkan di QGIS, kode diverifikasi bersama ID perangkat komputer tersebut sehingga kode tidak dapat dipindahkan ke komputer lain.",
+  },
+  {
+    q: "Apakah file sumber (.gdb, .gpkg, atau layer QGIS) akan ikut berubah atau rusak?",
+    a: "Tidak. Seluruh pipeline GeoConnect-AI bersifat non-destruktif: layer input hanya dibaca dan seluruh hasil perbaikan disimpan sebagai layer baru atau GeoPackage permanen tanpa menimpa file asli.",
+  },
+  {
+    q: "Apakah simulasi pembayaran Midtrans Sandbox memakai uang sungguhan?",
+    a: "Tidak. Mode Sandbox Midtrans hanya digunakan untuk simulasi dan demonstrasi menggunakan Virtual Account atau QRIS uji coba, sehingga tidak ada dana sungguhan yang terpotong.",
+  },
+];
 
 export default function HomePage() {
   return (
@@ -13,10 +35,10 @@ export default function HomePage() {
         <section className="band">
           <div className="container hero-grid">
             <div>
-              <p className="hero-kicker">Plugin QGIS 3 &amp; QGIS 4 | Arsitektur Full-Stack</p>
+              <p className="hero-kicker">Plugin QGIS 3 &amp; QGIS 4 | Topologi Jaringan Listrik</p>
               <h1>Rapikan Jaringan JTR, Kawasan Gardu, dan Jalur SLTR Otomatis</h1>
               <p className="hero-lead">
-                GeoConnect-AI mengotomatiskan perbaikan topologi jaringan distribusi listrik berbasis PyQGIS, Union-Find, indeks spasial R-Tree, serta manajemen lisensi dinamis 1 perangkat yang terintegrasi dengan Midtrans Sandbox.
+                GeoConnect-AI mengotomatiskan perbaikan topologi jaringan distribusi listrik berbasis PyQGIS, Union-Find, indeks spasial R-Tree, serta lisensi dinamis 1 perangkat yang terintegrasi dengan Midtrans Sandbox.
               </p>
 
               <div className="action-row">
@@ -24,14 +46,14 @@ export default function HomePage() {
                   Unduh Plugin QGIS (.zip)
                 </a>
                 <Link className="btn-secondary" href="/bayar">
-                  Coba Bayar Sandbox
+                  Upgrade ke Pro
                 </Link>
               </div>
 
               <dl className="fact-strip">
                 <div className="fact-item">
                   <dt>Suite Pengujian</dt>
-                  <dd>86 Uji Otomatis (0 Gagal)</dd>
+                  <dd>87 Uji Otomatis (0 Gagal)</dd>
                 </div>
                 <div className="fact-item">
                   <dt>Algoritma Inti</dt>
@@ -52,7 +74,7 @@ export default function HomePage() {
                 height={620}
               />
               <div className="media-caption">
-                Antarmuka GeoConnect-AI di QGIS dengan pratinjau kanvas jaringan, log proses real-time, serta manajemen kuota harian.
+                Antarmuka GeoConnect-AI di QGIS dengan pratinjau peta Google Maps + layer aktif, log proses real-time, dan kontrol kuota harian.
               </div>
             </div>
           </div>
@@ -109,7 +131,7 @@ export default function HomePage() {
                 <div className="showcase-copy">
                   <h3>SLTR Berantai Adaptif &amp; Deteksi Anomali APP</h3>
                   <p>
-                    APP (kWh meter) terpencil disambungkan secara berantai menuju titik tiang terdekat menggunakan heuristik kemiringan, penalti sudut belok, dan bobot jarak yang menyesuaikan kerapatan jaringan secara otomatis.
+                    APP (kWh meter) terpencil disambungkan secara berantai menuju titik tiang terdekat menggunakan model skor kemiringan, penalti sudut belok, dan bobot jarak yang menyesuaikan kerapatan jaringan secara otomatis.
                   </p>
                   <span className="tech-note">Modul: sltr_berantai.py + anomali_app.py</span>
                 </div>
@@ -132,7 +154,7 @@ export default function HomePage() {
             <div className="section-head">
               <h2>Model Freemium &amp; Lisensi 1 Perangkat</h2>
               <p className="section-desc">
-                Dirancang agar operator lapangan bisa langsung menguji data kecil secara gratis sebelum membuka kapasitas data master penuh.
+                Operator dapat langsung menguji fitur pada dataset kecil secara gratis sebelum membuka kapasitas data master penuh.
               </p>
             </div>
 
@@ -156,99 +178,28 @@ export default function HomePage() {
 
               <div className="plan-card is-pro">
                 <div>
-                  <span className="plan-label">Lisensi Penuh Terikat Perangkat</span>
+                  <span className="plan-label">Sekali Bayar per Perangkat</span>
                   <h3 className="panel-title">GeoConnect-AI Pro</h3>
                   <p className="plan-price">Akses Penuh (1 Device)</p>
                   <ul className="plan-list">
                     <li>Eksekusi pipeline tanpa batas kuota harian</li>
                     <li>Membuka pemrosesan data master berskala penuh (&gt; 500 APP / &gt; 50 Gardu)</li>
                     <li>Kode lisensi berubah acak tiap transaksi dan terkunci ke 1 ID perangkat</li>
-                    <li>Verifikasi offline di QGIS maupun online melalui endpoint API Next.js</li>
+                    <li>Pembayaran terhubung langsung ke Midtrans Snap Sandbox</li>
                   </ul>
                 </div>
                 <div className="action-row">
                   <Link className="btn-primary" href="/bayar">
                     Bayar via Midtrans Sandbox
                   </Link>
-                  <Link className="btn-secondary" href="/sukses-bayar">
-                    Terbitkan Kode
-                  </Link>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 4. Arsitektur Backend Next.js & Uji API Interaktif */}
-        <section id="api" className="band band-surface">
-          <div className="container">
-            <div className="section-head">
-              <h2>Arsitektur Backend Lisensi &amp; Webhook Midtrans</h2>
-              <p className="section-desc">
-                Dibangun di atas Next.js App Router dan TypeScript dengan paritas kriptografi 100% terhadap modul <code>lisensi.py</code> di plugin QGIS.
-              </p>
-            </div>
-
-            <div className="api-grid">
-              <div className="endpoint-list">
-                <div className="endpoint-card">
-                  <div className="endpoint-head">
-                    <span className="http-method">POST</span>
-                    <span className="http-path">/api/midtrans/checkout</span>
-                  </div>
-                  <p>
-                    Membuat sesi transaksi Midtrans Snap API dengan parameter <code>callbacks.finish</code> mengarah langsung ke <code>/sukses-bayar</code> beserta ID perangkat.
-                  </p>
-                </div>
-
-                <div className="endpoint-card">
-                  <div className="endpoint-head">
-                    <span className="http-method">POST</span>
-                    <span className="http-path">/api/license/generate</span>
-                  </div>
-                  <p>
-                    Menerbitkan kode lisensi dinamis dengan token acak 4-hex per transaksi dan checksum/HMAC yang dikunci pada <code>deviceId</code>.
-                  </p>
-                </div>
-
-                <div className="endpoint-card">
-                  <div className="endpoint-head">
-                    <span className="http-method">POST</span>
-                    <span className="http-path">/api/license/verify</span>
-                  </div>
-                  <p>
-                    Memvalidasi keaslian checksum/HMAC serta menolak kode apabila ID perangkat pengirim tidak sama dengan perangkat terdaftar.
-                  </p>
-                </div>
-
-                <div className="endpoint-card">
-                  <div className="endpoint-head">
-                    <span className="http-method">POST</span>
-                    <span className="http-path">/api/midtrans/webhook</span>
-                  </div>
-                  <p>
-                    Menerima notifikasi server-to-server Midtrans dan memverifikasi tanda tangan <code>SHA-512</code> dengan <code>crypto.timingSafeEqual</code>.
-                  </p>
-                </div>
-
-                <div className="endpoint-card">
-                  <div className="endpoint-head">
-                    <span className="http-method">GET</span>
-                    <span className="http-path">/api/health</span>
-                  </div>
-                  <p>
-                    Pemeriksaan kesehatan layanan dan daftar kapabilitas backend yang aktif.
-                  </p>
-                </div>
-              </div>
-
-              <LicenseVerifier />
-            </div>
-          </div>
-        </section>
-
-        {/* 5. Alur Pemasangan di QGIS */}
-        <section className="band">
+        {/* 4. Pemasangan Cepat pada QGIS yang Sudah Ada */}
+        <section id="pasang" className="band band-surface">
           <div className="container">
             <div className="section-head">
               <h2>Pemasangan Cepat pada QGIS yang Sudah Ada</h2>
@@ -262,23 +213,44 @@ export default function HomePage() {
                 <span className="step-num">01</span>
                 <h3>Unduh Paket Plugin</h3>
                 <p>
-                  Unduh <code>geoconnect_ai.zip</code> langsung dari portal ini tanpa ekstrak manual.
+                  Unduh <code>geoconnect_ai.zip</code> langsung dari portal ini tanpa perlu mengekstrak arsipnya secara manual.
                 </p>
               </div>
               <div className="step-card">
                 <span className="step-num">02</span>
                 <h3>Pasang dari QGIS</h3>
                 <p>
-                  Buka <strong>Plugins &gt; Manage and Install Plugins &gt; Install from ZIP</strong> lalu pilih berkas yang diunduh.
+                  Buka <strong>Plugins &gt; Manage and Install Plugins &gt; Install from ZIP</strong> lalu pilih berkas yang baru diunduh.
                 </p>
               </div>
               <div className="step-card">
                 <span className="step-num">03</span>
                 <h3>Jalankan atau Aktivasi Pro</h3>
                 <p>
-                  Gunakan 5x/hari secara gratis, atau bayar via Midtrans dan masukkan kode lisensi terikat perangkat.
+                  Gunakan 5x/hari secara gratis, atau klik <strong>Upgrade Pro</strong> di plugin untuk checkout via Midtrans dan mengaktifkan kode perangkat.
                 </p>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. Pertanyaan Umum (FAQ) */}
+        <section id="faq" className="band">
+          <div className="container">
+            <div className="section-head">
+              <h2>Pertanyaan yang Sering Diajukan</h2>
+              <p className="section-desc">
+                Jawaban singkat mengenai pemasangan plugin, kuota harian, batas dataset, dan alur lisensi perangkat.
+              </p>
+            </div>
+
+            <div className="faq-list">
+              {FAQ_ITEMS.map((item) => (
+                <details key={item.q} className="faq-item">
+                  <summary className="faq-question">{item.q}</summary>
+                  <p className="faq-answer">{item.a}</p>
+                </details>
+              ))}
             </div>
           </div>
         </section>
@@ -287,17 +259,17 @@ export default function HomePage() {
         <section className="band band-inverse">
           <div className="container closing-inner">
             <div>
-              <h2>Siap Menguji Pipeline dan Alur Lisensi?</h2>
+              <h2>Siap Menguji GeoConnect-AI di QGIS Anda?</h2>
               <p>
-                Pasang plugin di QGIS 3 atau QGIS 4 dan uji integrasi Midtrans Sandbox bersama backend Next.js ini.
+                Pasang plugin di QGIS 3 atau QGIS 4 dalam hitungan detik, coba 5x gratis setiap hari, atau buka akses Pro untuk data master penuh.
               </p>
             </div>
             <div className="action-row">
               <a className="btn-primary" href="/assets/geoconnect_ai.zip" download>
                 Unduh Plugin (.zip)
               </a>
-              <Link className="btn-secondary" href="/sukses-bayar">
-                Buka Generator Lisensi
+              <Link className="btn-secondary" href="/bayar">
+                Upgrade ke Pro
               </Link>
             </div>
           </div>

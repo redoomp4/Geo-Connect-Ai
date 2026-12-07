@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-Buka `http://localhost:3000`. Halaman Finish Redirect Midtrans Sandbox berada di `/sukses-bayar`.
+Buka `http://localhost:3000`. Halaman checkout & penerimaan kode lisensi Midtrans Sandbox berada di `/bayar`.
 
 ## Pengujian & Verifikasi Build
 
@@ -39,5 +39,5 @@ npm run build
    - `MIDTRANS_SERVER_KEY` (opsional untuk webhook produksi/sandbox server-to-server)
    - `NEXT_PUBLIC_MIDTRANS_PAYMENT_URL`
 3. Setelah deploy, pasang URL tujuan pada Dashboard Midtrans:
-   - **Finish Redirect URL:** `https://<domain-vercel-anda>/sukses-bayar`
+   - **Finish Redirect URL:** `https://<domain-vercel-anda>/bayar`
    - **Payment Notification URL (Webhook):** `https://<domain-vercel-anda>/api/midtrans/webhook`

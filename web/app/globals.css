@@ -840,3 +840,58 @@ h2 {
 .footer-links a:hover {
   text-decoration: underline;
 }
+
+/* Akordeon FAQ Aksesibel */
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--hairline);
+  max-width: 820px;
+}
+
+.faq-item {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.faq-question {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 16px 4px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.faq-question::-webkit-details-marker {
+  display: none;
+}
+
+.faq-question::after {
+  content: "+";
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.faq-item[open] .faq-question::after {
+  content: "-";
+  color: var(--accent-ink);
+}
+
+.faq-question:hover {
+  color: var(--accent-ink);
+}
+
+.faq-answer {
+  margin: 0 0 18px 0;
+  padding: 0 4px;
+  font-size: 0.96875rem;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}

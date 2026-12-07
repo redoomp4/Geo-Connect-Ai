@@ -28,11 +28,11 @@ export function SiteHeader() {
             <Link className="nav-link" href="/#paket">
               Paket Lisensi
             </Link>
-            <Link className="nav-link" href="/#api">
-              Arsitektur API
+            <Link className="nav-link" href="/#pasang">
+              Cara Pasang
             </Link>
-            <Link className="nav-link" href="/sukses-bayar">
-              Terbitkan Lisensi
+            <Link className="nav-link" href="/#faq">
+              FAQ
             </Link>
           </nav>
 
@@ -60,11 +60,11 @@ export function SiteHeader() {
             <Link className="nav-link" href="/#paket" onClick={() => setMenuOpen(false)}>
               Paket Lisensi
             </Link>
-            <Link className="nav-link" href="/#api" onClick={() => setMenuOpen(false)}>
-              Arsitektur API
+            <Link className="nav-link" href="/#pasang" onClick={() => setMenuOpen(false)}>
+              Cara Pasang
             </Link>
-            <Link className="nav-link" href="/sukses-bayar" onClick={() => setMenuOpen(false)}>
-              Terbitkan Lisensi
+            <Link className="nav-link" href="/#faq" onClick={() => setMenuOpen(false)}>
+              FAQ
             </Link>
           </nav>
         ) : null}

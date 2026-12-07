@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   }
 
   const baseOrigin = (process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin).replace(/\/$/, "");
-  const finishUrl = `${baseOrigin}/sukses-bayar?device=${encodeURIComponent(deviceId)}`;
+  const finishUrl = `${baseOrigin}/bayar?device=${encodeURIComponent(deviceId)}`;
   const orderId = `GC-${deviceId}-${Date.now()}`;
 
   try {

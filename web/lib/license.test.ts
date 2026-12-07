@@ -72,16 +72,16 @@ test("verifyMidtransWebhook memvalidasi SHA-512 signature dengan akurat", () => 
   assert.equal(bad.valid, false);
 });
 
-test("buildSnapTransactionPayload menyertakan callbacks.finish ke /sukses-bayar beserta device", () => {
+test("buildSnapTransactionPayload menyertakan callbacks.finish ke /bayar beserta device", () => {
   const payload = buildSnapTransactionPayload({
     orderId: "GC-A1B2C3D4-123",
     grossAmount: 50000,
     deviceId: "A1B2C3D4",
-    finishUrl: "https://geo-connect-ai.vercel.app/sukses-bayar?device=A1B2C3D4",
+    finishUrl: "https://geo-connect-ai.vercel.app/bayar?device=A1B2C3D4",
   });
   assert.equal(payload.transaction_details.order_id, "GC-A1B2C3D4-123");
   assert.equal(payload.transaction_details.gross_amount, 50000);
-  assert.equal(payload.callbacks.finish, "https://geo-connect-ai.vercel.app/sukses-bayar?device=A1B2C3D4");
+  assert.equal(payload.callbacks.finish, "https://geo-connect-ai.vercel.app/bayar?device=A1B2C3D4");
 });
 
 test("kode antarmuka web bebas em-dash dan secret hardcode", () => {
