@@ -1526,7 +1526,7 @@ class GeoConnectAIDialog(QDialog):
         card_lay.addWidget(self.btn_bayar_overlay)
 
         self.txt_kode_overlay = QLineEdit(card)
-        self.txt_kode_overlay.setPlaceholderText("Masukkan Kode Lisensi (cth: GC-PRO-2026-PLN1)")
+        self.txt_kode_overlay.setPlaceholderText("Contoh: GC-SBX-A1B2C3D4-9F2A-7C8E10 atau GC-PRO-2026-PLN1")
         self.txt_kode_overlay.setStyleSheet(
             "QLineEdit { padding: 7px 10px; border: 1px solid #94A3B8; border-radius: 5px; font-size: 11px; }"
         )
@@ -1616,6 +1616,36 @@ class GeoConnectAIDialog(QDialog):
         lbl_info.setStyleSheet("font-size: 11px; color: #1E293B; padding: 4px;")
         v_lay.addWidget(lbl_info)
 
+        dev_id = self.manajer_lisensi.id_perangkat()
+        row_dev = QHBoxLayout()
+        lbl_dev = QLabel(f"ID Perangkat (1 Device): <b>{dev_id}</b>", dlg)
+        lbl_dev.setStyleSheet(
+            "font-size: 11px; color: #0F172A; background-color: #F1F5F9; "
+            "border: 1px solid #CBD5E1; border-radius: 4px; padding: 5px 8px;"
+        )
+        btn_salin_dev = QPushButton("Salin ID", dlg)
+        btn_salin_dev.setStyleSheet(
+            "QPushButton { background-color: #E2E8F0; color: #0F172A; font-weight: bold; "
+            "padding: 5px 10px; border-radius: 4px; font-size: 11px; } "
+            "QPushButton:hover { background-color: #CBD5E1; }"
+        )
+
+        def _salin_id_perangkat():
+            cb = QApplication.clipboard()
+            if cb is not None:
+                cb.setText(dev_id)
+            self._catat_log(f"ID Perangkat '{dev_id}' disalin ke clipboard.", "INFO")
+            QMessageBox.information(
+                dlg,
+                "ID Perangkat Disalin",
+                f"ID Perangkat {dev_id} sudah disalin. Tempel di halaman sukses pembayaran untuk membuat kode lisensi perangkat ini.",
+            )
+
+        btn_salin_dev.clicked.connect(_salin_id_perangkat)
+        row_dev.addWidget(lbl_dev, 1)
+        row_dev.addWidget(btn_salin_dev)
+        v_lay.addLayout(row_dev)
+
         btn_chrome = QPushButton("Bayar Sekarang (Buka Link di Chrome)", dlg)
         btn_chrome.setStyleSheet(
             "QPushButton { background-color: #D97706; color: white; font-weight: bold; "
@@ -1640,7 +1670,7 @@ class GeoConnectAIDialog(QDialog):
 
         form_kode = QFormLayout()
         txt_kode = QLineEdit(dlg)
-        txt_kode.setPlaceholderText("Contoh: GC-PRO-2026-PLN1")
+        txt_kode.setPlaceholderText("Contoh: GC-SBX-A1B2C3D4-9F2A-7C8E10 atau GC-PRO-2026-PLN1")
         form_kode.addRow("Kode Lisensi:", txt_kode)
         v_lay.addLayout(form_kode)
 

@@ -31,8 +31,11 @@ from geoconnect_ai.core.sltr_berantai import (
 from geoconnect_ai.core.lisensi import (
     BATAS_KUOTA_GRATIS,
     ManajerLisensi,
+    _MemSettingsFallback,
+    ambil_id_perangkat,
     ambil_url_pembayaran,
     buat_kode_lisensi,
+    buat_kode_lisensi_perangkat,
     validasi_kode_lisensi,
 )
 
@@ -276,6 +279,57 @@ class TestLisensiDanPembayaran(unittest.TestCase):
         mgr = ManajerLisensi(penyedia_waktu=lambda: datetime(2026, 12, 8, 18, 30, 0))
         self.assertEqual(mgr.waktu_tunggu_reset(), (5, 30))
         self.assertEqual(mgr.teks_waktu_tunggu_reset(), "5 jam 30 menit")
+
+    def test_lisensi_dinamis_berubah_dan_terkunci_satu_perangkat(self):
+        dev_a = "A1B2C3D4"
+        dev_b = "FFFF0000"
+        self.assertEqual(len(ambil_id_perangkat()), 8)
+
+        # Kode Sandbox selalu berubah-ubah (nonce acak) dan valid pada perangkat A
+        kode_1 = buat_kode_lisensi_perangkat(dev_a, mode="SBX")
+        kode_2 = buat_kode_lisensi_perangkat(dev_a, mode="SBX")
+        self.assertNotEqual(kode_1, kode_2)
+        self.assertTrue(validasi_kode_lisensi(kode_1, device_id=dev_a)[0])
+        self.assertTrue(validasi_kode_lisensi(kode_2, device_id=dev_a)[0])
+
+        # Ditolak di perangkat berbeda (B)
+        self.assertFalse(validasi_kode_lisensi(kode_1, device_id=dev_b)[0])
+
+        # Aktivasi di perangkat A berhasil, tetapi ditolak di perangkat B
+        mgr_a = ManajerLisensi(penyedia_device_id=lambda: dev_a)
+        ok_a, _ = mgr_a.aktivasi_lisensi(kode_1)
+        self.assertTrue(ok_a)
+        self.assertTrue(mgr_a.is_pro())
+
+        mgr_b = ManajerLisensi(penyedia_device_id=lambda: dev_b)
+        ok_b, msg_b = mgr_b.aktivasi_lisensi(kode_1)
+        self.assertFalse(ok_b)
+        self.assertIn(dev_a, msg_b)
+        self.assertFalse(mgr_b.is_pro())
+
+        # Simulasi salin file settings dari perangkat A ke perangkat B tetap tertolak
+        mgr_b_clone = ManajerLisensi(
+            settings=mgr_a.settings,
+            penyedia_device_id=lambda: dev_b,
+        )
+        self.assertFalse(mgr_b_clone.is_pro())
+
+        # Kode Produksi HMAC juga dinamis & terikat 1 perangkat
+        pro_1 = buat_kode_lisensi_perangkat(dev_a, mode="PRO")
+        pro_2 = buat_kode_lisensi_perangkat(dev_a, mode="PRO")
+        self.assertNotEqual(pro_1, pro_2)
+        self.assertTrue(validasi_kode_lisensi(pro_1, device_id=dev_a)[0])
+        self.assertFalse(validasi_kode_lisensi(pro_1, device_id=dev_b)[0])
+
+        # Pastikan halaman sukses-bayar.html tersedia dan bebas em-dash/secret
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        sukses_path = os.path.join(root, "docs", "sukses-bayar.html")
+        self.assertTrue(os.path.isfile(sukses_path))
+        with open(sukses_path, "r", encoding="utf-8") as fh:
+            html_isi = fh.read()
+        self.assertNotIn("—", html_isi)
+        self.assertIn("GC-SBX-", html_isi)
+        self.assertNotIn("Mid-server-", html_isi)
 
 
 class TestKeamananRahasiaDanEnv(unittest.TestCase):

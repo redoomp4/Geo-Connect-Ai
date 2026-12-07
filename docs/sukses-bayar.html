@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aktivasi Lisensi GeoConnect-AI Pro | Selesai Pembayaran</title>
+  <meta name="description" content="Terbitkan kode lisensi GeoConnect-AI Pro dinamis yang terikat ke satu perangkat setelah pembayaran Midtrans Sandbox selesai.">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600;700&display=swap">
+  <style>
+    :root {
+      --ground: #ffffff;
+      --surface: #f7f6f6;
+      --hairline: #e0e0df;
+      --control-border: #767574;
+      --text-primary: #201f20;
+      --text-secondary: #494949;
+      --text-muted: #606060;
+      --inverse-ground: #141314;
+      --inverse-text: #fcfcfd;
+      --accent: #2e5bff;
+      --accent-hover: #1e44d8;
+      --accent-ink: #244be0;
+      --ok-text: #0f6b3e;
+      --ok-bg: #eaf7f0;
+      --ok-border: #0f6b3e;
+      --err-text: #991b1b;
+      --err-bg: #fef2f2;
+      --err-border: #991b1b;
+      --font-sans: "Host Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "Cascadia Code", Consolas, "Liberation Mono", monospace;
+      --container-max: 1020px;
+      --page-margin: clamp(20px, 5vw, 56px);
+      --radius-surface: 8px;
+      --radius-control: 9999px;
+      --radius-field: 6px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--ground);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.55;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    a, button, input {
+      font-family: inherit;
+    }
+
+    button, a[href], input[type="submit"], summary {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--inverse-ground);
+      outline-offset: 2px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding-left: var(--page-margin);
+      padding-right: var(--page-margin);
+    }
+
+    /* Header ringkas berbasis tautan balik yang nyata */
+    .site-header {
+      border-bottom: 1px solid var(--hairline);
+      background-color: var(--ground);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 68px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+      padding-bottom: 10px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-primary);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 1rem;
+      min-height: 44px;
+    }
+
+    .brand-link:hover {
+      color: var(--accent-ink);
+    }
+
+    .brand-link img {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      display: block;
+    }
+
+    .header-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 8px 14px;
+      color: var(--accent-ink);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.9375rem;
+      border-radius: var(--radius-control);
+    }
+
+    .header-link:hover {
+      background-color: var(--surface);
+      text-decoration: underline;
+    }
+
+    main {
+      flex: 1 0 auto;
+      padding-top: clamp(32px, 5vw, 56px);
+      padding-bottom: clamp(44px, 6vw, 72px);
+    }
+
+    /* Pembuka halaman fokus pada tugas setelah pembayaran */
+    .page-intro {
+      max-width: 680px;
+      margin-bottom: clamp(28px, 4vw, 44px);
+    }
+
+    .status-tag {
+      display: inline-block;
+      padding: 4px 10px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      border-radius: 4px;
+      border: 1px solid var(--ok-border);
+      background-color: var(--ok-bg);
+      color: var(--ok-text);
+      margin-bottom: 14px;
+    }
+
+    .status-tag.is-sandbox {
+      border-color: var(--hairline);
+      background-color: var(--surface);
+      color: var(--text-secondary);
+    }
+
+    h1 {
+      margin: 0 0 12px 0;
+      font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+      line-height: 1.15;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .lead {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 1.0625rem;
+      line-height: 1.6;
+    }
+
+    /* Tata letak 2 kolom di desktop, reflow ke 1 kolom pada layar sempit */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (min-width: 680px) and (max-width: 919px) {
+      .workspace-grid {
+        gap: 32px;
+      }
+    }
+
+    @media (min-width: 920px) {
+      .workspace-grid {
+        grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+        gap: 40px;
+      }
+    }
+
+    .panel-primary {
+      background-color: var(--ground);
+      border: 1px solid var(--control-border);
+      border-radius: var(--radius-surface);
+      padding: clamp(20px, 3vw, 32px);
+    }
+
+    .panel-secondary {
+      background-color: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-surface);
+      padding: clamp(20px, 3vw, 28px);
+    }
+
+    .panel-title {
+      margin: 0 0 6px 0;
+      font-size: 1.25rem;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--text-primary);
+    }
+
+    .panel-desc {
+      margin: 0 0 22px 0;
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+    }
+
+    .field-group {
+      margin-bottom: 18px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .field-hint {
+      margin: 6px 0 0 0;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .input-row {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @media (min-width: 540px) {
+      .input-row {
+        flex-direction: row;
+        align-items: stretch;
+      }
+    }
+
+    .text-input {
+      width: 100%;
+      min-width: 0;
+      min-height: 46px;
+      padding: 10px 14px;
+      border: 1px solid var(--control-border);
+      border-radius: var(--radius-field);
+      background-color: var(--ground);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: text;
+    }
+
+    .text-input::placeholder {
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      text-transform: none;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      padding: 10px 22px;
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-control);
+      background-color: var(--accent);
+      color: var(--inverse-text);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-primary:active {
+      background-color: #1737b8;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 8px 18px;
+      border: 1px solid var(--control-border);
+      border-radius: var(--radius-control);
+      background-color: var(--ground);
+      color: var(--text-primary);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--surface);
+    }
+
+    .btn-secondary:active:not(:disabled) {
+      background-color: var(--hairline);
+    }
+
+    /* Status Validasi Eksplisit (Empty, Error, Active) */
+    .feedback-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-field);
+      font-size: 0.9375rem;
+      display: none;
+    }
+
+    .feedback-box.is-error {
+      display: block;
+      background-color: var(--err-bg);
+      border: 1px solid var(--err-border);
+      color: var(--err-text);
+    }
+
+    .feedback-box.is-ok {
+      display: block;
+      background-color: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      color: var(--ok-text);
+    }
+
+    .license-output {
+      margin-top: 22px;
+      padding-top: 20px;
+      border-top: 1px solid var(--hairline);
+    }
+
+    .output-label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .code-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 16px;
+      background-color: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-field);
+    }
+
+    @media (min-width: 540px) {
+      .code-box {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .code-value {
+      font-family: var(--font-mono);
+      font-size: 1.0625rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      word-break: break-all;
+      letter-spacing: 0.04em;
+    }
+
+    .code-value.is-empty {
+      font-family: var(--font-sans);
+      font-weight: 400;
+      font-size: 0.9375rem;
+      color: var(--text-muted);
+      letter-spacing: normal;
+    }
+
+    .meta-note {
+      margin: 10px 0 0 0;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    /* Ringkasan Fakta Transaksi & Langkah QGIS */
+    .summary-list {
+      margin: 0 0 24px 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 0.9375rem;
+    }
+
+    .summary-row:first-child {
+      padding-top: 0;
+    }
+
+    .summary-key {
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .summary-val {
+      color: var(--text-primary);
+      font-weight: 600;
+      text-align: right;
+      word-break: break-word;
+    }
+
+    .steps-title {
+      margin: 0 0 10px 0;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .step-list {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--text-secondary);
+      font-size: 0.9375rem;
+    }
+
+    .step-list li + li {
+      margin-top: 8px;
+    }
+
+    /* Footer sederhana hanya tautan nyata */
+    .site-footer {
+      border-top: 1px solid var(--hairline);
+      background-color: var(--ground);
+      padding: 20px 0;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .footer-links a {
+      color: var(--accent-ink);
+      text-decoration: none;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .footer-links a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="index.html">
+        <img src="icon.png" alt="Logo GeoConnect-AI" width="26" height="26">
+        <span>GeoConnect-AI</span>
+      </a>
+      <a class="header-link" href="index.html">Kembali ke Halaman Plugin</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="page-intro" aria-labelledby="judul-halaman">
+      <div id="statusBadge" class="status-tag is-sandbox">Mode Sandbox</div>
+      <h1 id="judul-halaman">Terbitkan Kode Lisensi Satu Perangkat</h1>
+      <p class="lead">
+        Masukkan ID Perangkat dari jendela lisensi plugin GeoConnect-AI di QGIS. Setiap kali Anda menekan tombol buat kode, sistem menghasilkan kode baru yang hanya berlaku untuk perangkat tersebut.
+      </p>
+    </section>
+
+    <section class="workspace-grid" aria-label="Penerbitan kode lisensi dan panduan aktivasi">
+      <div class="panel-primary">
+        <h2 class="panel-title">Buat Kode Lisensi Baru</h2>
+        <p class="panel-desc">Kode dibuat acak per transaksi dan diverifikasi lokal oleh plugin QGIS sesuai ID perangkat Anda.</p>
+
+        <div class="field-group">
+          <label class="field-label" for="deviceId">ID Perangkat QGIS (8 karakter)</label>
+          <div class="input-row">
+            <input
+              id="deviceId"
+              class="text-input"
+              type="text"
+              maxlength="8"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Contoh: A1B2C3D4"
+            >
+            <button id="btnBuatKode" class="btn-primary" type="button">Buat Kode Lisensi</button>
+          </div>
+          <p class="field-hint">Temukan ID Perangkat di QGIS melalui menu Upgrade Pro / Beli Lisensi, lalu klik Salin ID.</p>
+          <div id="feedbackBox" class="feedback-box" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="license-output">
+          <span class="output-label">Kode Lisensi Terbit (Berubah Setiap Dibuat)</span>
+          <div class="code-box">
+            <span id="kodeHasil" class="code-value is-empty">Belum ada kode dibuat. Masukkan ID Perangkat lalu klik Buat Kode Lisensi.</span>
+            <button id="btnSalinKode" class="btn-secondary" type="button" disabled>Salin Kode</button>
+          </div>
+          <p id="metaKode" class="meta-note">Format kode: GC-SBX-[ID PERANGKAT]-[ACAK]-[CHECKSUM].</p>
+        </div>
+      </div>
+
+      <aside class="panel-secondary" aria-label="Ringkasan transaksi dan langkah aktivasi">
+        <h2 class="panel-title">Ringkasan Aktivasi</h2>
+        <p class="panel-desc">Status transaksi dibaca langsung dari tautan pengalihan Midtrans.</p>
+
+        <ul class="summary-list">
+          <li class="summary-row">
+            <span class="summary-key">Produk</span>
+            <span class="summary-val">GeoConnect-AI Pro</span>
+          </li>
+          <li class="summary-row">
+            <span class="summary-key">ID Pesanan</span>
+            <span id="valOrderId" class="summary-val">Mode Sandbox Langsung</span>
+          </li>
+          <li class="summary-row">
+            <span class="summary-key">Status Bayar</span>
+            <span id="valTrxStatus" class="summary-val">Menunggu parameter Midtrans</span>
+          </li>
+          <li class="summary-row">
+            <span class="summary-key">Cakupan</span>
+            <span class="summary-val">1 Perangkat Terdaftar</span>
+          </li>
+        </ul>
+
+        <h3 class="steps-title">Cara Aktivasi di QGIS</h3>
+        <ol class="step-list">
+          <li>Buka dialog GeoConnect-AI di QGIS dan klik <strong>Upgrade Pro / Beli Lisensi</strong>.</li>
+          <li>Klik <strong>Salin ID</strong> pada baris ID Perangkat, lalu tempel di kolom halaman ini dan tekan <strong>Buat Kode Lisensi</strong>.</li>
+          <li>Klik <strong>Salin Kode</strong>, tempelkan ke kolom <strong>Kode Lisensi</strong> di QGIS, lalu klik <strong>Aktifkan Lisensi</strong>.</li>
+        </ol>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>GeoConnect-AI untuk QGIS 3 &amp; 4</span>
+      <nav class="footer-links" aria-label="Tautan plugin">
+        <a href="index.html">Dokumentasi Plugin</a>
+        <a href="geoconnect_ai.zip" download>Unduh Plugin (.zip)</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var deviceInput = document.getElementById("deviceId");
+      var btnBuatKode = document.getElementById("btnBuatKode");
+      var btnSalinKode = document.getElementById("btnSalinKode");
+      var kodeHasilEl = document.getElementById("kodeHasil");
+      var metaKodeEl = document.getElementById("metaKode");
+      var feedbackBox = document.getElementById("feedbackBox");
+      var statusBadge = document.getElementById("statusBadge");
+      var valOrderId = document.getElementById("valOrderId");
+      var valTrxStatus = document.getElementById("valTrxStatus");
+
+      var kodeAktif = "";
+
+      function bersihDeviceId(raw) {
+        return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+      }
+
+      function nonceAcak4Hex() {
+        var bytes = new Uint8Array(2);
+        if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+          window.crypto.getRandomValues(bytes);
+        } else {
+          bytes[0] = Math.floor(Math.random() * 256);
+          bytes[1] = Math.floor(Math.random() * 256);
+        }
+        return Array.prototype.map.call(bytes, function (b) {
+          return ("0" + b.toString(16)).slice(-2);
+        }).join("").toUpperCase();
+      }
+
+      /* Implementasi SHA-256 murni sebagai cadangan jika halaman dibuka di file:// tanpa crypto.subtle */
+      function sha256HexSync(str) {
+        function rotr(n, x) { return (x >>> n) | (x << (32 - n)); }
+        var k = [
+          0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+          0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+          0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+          0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+          0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+          0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+          0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+          0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+        ];
+        var h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+        var bytes = unescape(encodeURIComponent(str));
+        var msg = [];
+        for (var i = 0; i < bytes.length; i++) msg.push(bytes.charCodeAt(i));
+        var bitLen = msg.length * 8;
+        msg.push(0x80);
+        while ((msg.length % 64) !== 56) msg.push(0);
+        for (var p = 7; p >= 0; p--) {
+          msg.push(p >= 4 ? 0 : (bitLen >>> (p * 8)) & 0xff);
+        }
+        var w = new Array(64);
+        for (var off = 0; off < msg.length; off += 64) {
+          for (var j = 0; j < 16; j++) {
+            w[j] = (msg[off + j * 4] << 24) | (msg[off + j * 4 + 1] << 16) | (msg[off + j * 4 + 2] << 8) | msg[off + j * 4 + 3];
+          }
+          for (var j = 16; j < 64; j++) {
+            var s0 = rotr(7, w[j - 15]) ^ rotr(18, w[j - 15]) ^ (w[j - 15] >>> 3);
+            var s1 = rotr(17, w[j - 2]) ^ rotr(19, w[j - 2]) ^ (w[j - 2] >>> 10);
+            w[j] = (w[j - 16] + s0 + w[j - 7] + s1) | 0;
+          }
+          var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+          for (var j = 0; j < 64; j++) {
+            var S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+            var ch = (e & f) ^ (~e & g);
+            var temp1 = (hh + S1 + ch + k[j] + w[j]) | 0;
+            var S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+            var maj = (a & b) ^ (a & c) ^ (b & c);
+            var temp2 = (S0 + maj) | 0;
+            hh = g; g = f; f = e; e = (d + temp1) | 0; d = c; c = b; b = a; a = (temp1 + temp2) | 0;
+          }
+          h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;
+          h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
+        }
+        return h.map(function (val) { return ("00000000" + (val >>> 0).toString(16)).slice(-8); }).join("");
+      }
+
+      async function buatChecksum6(dev, nonce) {
+        var payload = "GC-SBX-V1:" + dev + ":" + nonce;
+        if (window.crypto && window.crypto.subtle && typeof TextEncoder === "function") {
+          var data = new TextEncoder().encode(payload);
+          var digest = await window.crypto.subtle.digest("SHA-256", data);
+          var arr = Array.from(new Uint8Array(digest));
+          var hex = arr.map(function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+          return hex.slice(0, 6).toUpperCase();
+        }
+        return sha256HexSync(payload).slice(0, 6).toUpperCase();
+      }
+
+      function tampilPesan(teks, jenis) {
+        feedbackBox.textContent = teks;
+        feedbackBox.className = "feedback-box " + (jenis === "error" ? "is-error" : "is-ok");
+      }
+
+      function sembunyikanPesan() {
+        feedbackBox.textContent = "";
+        feedbackBox.className = "feedback-box";
+      }
+
+      function bacaParameterMidtrans() {
+        var params = new URLSearchParams(window.location.search);
+        var orderId = params.get("order_id");
+        var trxStatus = params.get("transaction_status");
+        var statusCode = params.get("status_code");
+        var devParam = params.get("device");
+
+        if (devParam) {
+          deviceInput.value = bersihDeviceId(devParam);
+        }
+
+        if (orderId) {
+          valOrderId.textContent = orderId;
+        }
+
+        if (trxStatus) {
+          var statusNorm = trxStatus.toLowerCase();
+          if (statusNorm === "settlement" || statusNorm === "capture" || statusCode === "200") {
+            statusBadge.textContent = "Pembayaran Sandbox Lunas";
+            statusBadge.className = "status-tag";
+            valTrxStatus.textContent = "Berhasil (" + trxStatus + ")";
+          } else {
+            statusBadge.textContent = "Status Transaksi: " + trxStatus;
+            statusBadge.className = "status-tag is-sandbox";
+            valTrxStatus.textContent = trxStatus;
+          }
+        }
+      }
+
+      async function terbitkanKode() {
+        var dev = bersihDeviceId(deviceInput.value);
+        deviceInput.value = dev;
+
+        if (dev.length < 4) {
+          tampilPesan("Masukkan ID Perangkat minimal 4 karakter dari plugin QGIS (contoh: A1B2C3D4).", "error");
+          deviceInput.focus();
+          return;
+        }
+
+        btnBuatKode.disabled = true;
+        try {
+          var nonce = nonceAcak4Hex();
+          var chk = await buatChecksum6(dev, nonce);
+          kodeAktif = "GC-SBX-" + dev + "-" + nonce + "-" + chk;
+
+          kodeHasilEl.textContent = kodeAktif;
+          kodeHasilEl.className = "code-value";
+          btnSalinKode.disabled = false;
+          metaKodeEl.textContent = "Terikat ke perangkat " + dev + " dengan token acak " + nonce + ". Kode ini ditolak di perangkat lain.";
+          tampilPesan("Kode lisensi baru berhasil diterbitkan untuk perangkat " + dev + ".", "ok");
+        } finally {
+          btnBuatKode.disabled = false;
+        }
+      }
+
+      function salinKode() {
+        if (!kodeAktif) {
+          return;
+        }
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(kodeAktif).then(function () {
+            tampilPesan("Kode " + kodeAktif + " disalin. Tempel di kolom Kode Lisensi pada plugin QGIS.", "ok");
+          }, function () {
+            tampilPesan("Salin kode secara manual dari kotak hasil di atas.", "error");
+          });
+          return;
+        }
+        var area = document.createElement("textarea");
+        area.value = kodeAktif;
+        area.setAttribute("readonly", "");
+        area.style.position = "absolute";
+        area.style.left = "-9999px";
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        document.body.removeChild(area);
+        tampilPesan("Kode " + kodeAktif + " disalin. Tempel di kolom Kode Lisensi pada plugin QGIS.", "ok");
+      }
+
+      deviceInput.addEventListener("input", function () {
+        var bersih = bersihDeviceId(deviceInput.value);
+        if (deviceInput.value !== bersih) {
+          deviceInput.value = bersih;
+        }
+        sembunyikanPesan();
+      });
+
+      deviceInput.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          terbitkanKode();
+        }
+      });
+
+      btnBuatKode.addEventListener("click", terbitkanKode);
+      btnSalinKode.addEventListener("click", salinKode);
+
+      bacaParameterMidtrans();
+    })();
+  </script>
+</body>
+</html>

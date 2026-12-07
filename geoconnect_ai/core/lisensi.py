@@ -12,9 +12,12 @@ import hashlib
 import hmac
 import os
 from pathlib import Path
+import platform
+import secrets
 import shutil
 import subprocess
 from typing import Any, Callable, Dict, Optional, Tuple
+import uuid
 import webbrowser
 
 BATAS_KUOTA_GRATIS = 5
@@ -35,6 +38,18 @@ _KEY_TANGGAL = "GeoConnectAI/lisensi_tanggal_kuota"
 _KEY_PRO = "GeoConnectAI/lisensi_pro_aktif"
 _KEY_KODE = "GeoConnectAI/lisensi_kode"
 _KEY_PEMILIK = "GeoConnectAI/lisensi_pemilik"
+_KEY_DEVICE = "GeoConnectAI/lisensi_device_id"
+
+
+def _normalisasi_device_id(device_id: Optional[str]) -> str:
+    """Menormalisasi ID perangkat menjadi hingga 8 karakter alfanumerik kapital."""
+    return "".join(ch for ch in (device_id or "").upper() if ch.isalnum())[:8]
+
+
+def ambil_id_perangkat() -> str:
+    """Menghasilkan ID perangkat 8 karakter hex kapital yang stabil untuk 1 komputer."""
+    sidik = f"{uuid.getnode()}|{platform.node()}|{platform.machine()}"
+    return hashlib.sha256(sidik.encode("utf-8")).hexdigest()[:8].upper()
 
 
 def _muat_env_lokal(path_env: Optional[str] = None) -> None:
@@ -96,12 +111,41 @@ def buat_kode_lisensi(nama_pemilik: str) -> str:
     return f"GC-PRO-{bersih}-{sig}"
 
 
-def validasi_kode_lisensi(kode: str) -> Tuple[bool, str]:
-    """Memeriksa keabsahan format & checksum kode lisensi Pro.
+def buat_kode_lisensi_perangkat(
+    device_id: str,
+    nonce: Optional[str] = None,
+    mode: str = "PRO",
+) -> str:
+    """Membuat kode lisensi dinamis (berubah per transaksi) yang terikat ke 1 perangkat."""
+    dev = _normalisasi_device_id(device_id)
+    if len(dev) < 4:
+        raise ValueError("ID perangkat minimal 4 karakter alfanumerik.")
+    nonce_norm = _normalisasi_device_id(nonce)[:4] if nonce else secrets.token_hex(2).upper()
+    if len(nonce_norm) < 4:
+        nonce_norm = secrets.token_hex(2).upper()
+
+    mode_up = (mode or "PRO").strip().upper()
+    if mode_up == "SBX":
+        chk = hashlib.sha256(f"GC-SBX-V1:{dev}:{nonce_norm}".encode("utf-8")).hexdigest()[:6].upper()
+        return f"GC-SBX-{dev}-{nonce_norm}-{chk}"
+
+    sig = hmac.new(
+        _ambil_kunci_rahasia(),
+        f"{dev}:{nonce_norm}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()[:6].upper()
+    return f"GC-PRO-{dev}-{nonce_norm}-{sig}"
+
+
+def validasi_kode_lisensi(kode: str, device_id: Optional[str] = None) -> Tuple[bool, str]:
+    """Memeriksa keabsahan format, checksum, dan ikatan perangkat kode lisensi Pro.
 
     Mendukung:
     1. Kode demo resmi (`GC-PRO-2026-PLN1`, `GC-PRO-2026-ITK1`, `GC-PRO-DEMO-2026`).
-    2. Kode bertanda tangan `GC-PRO-<PEMILIK>-<6_HEX_HMAC>`.
+    2. Kode pemilik 4 segmen `GC-PRO-<PEMILIK>-<6_HEX_HMAC>`.
+    3. Kode dinamis 5 segmen terikat 1 perangkat:
+       - Sandbox Checkout: `GC-SBX-<DEV8>-<NONCE4>-<6_HEX_SHA256>`
+       - Produksi HMAC   : `GC-PRO-<DEV8>-<NONCE4>-<6_HEX_HMAC>`
     """
     kode_norm = (kode or "").strip().upper()
     if not kode_norm:
@@ -118,6 +162,21 @@ def validasi_kode_lisensi(kode: str) -> Tuple[bool, str]:
             diharapkan = buat_kode_lisensi(pemilik)
             if hmac.compare_digest(kode_norm, diharapkan):
                 return True, pemilik
+
+    if len(bagian) == 5 and bagian[0] == "GC" and bagian[1] in ("SBX", "PRO"):
+        prefix, dev, nonce, sig_input = bagian[1], bagian[2], bagian[3], bagian[4]
+        if dev and len(nonce) == 4 and len(sig_input) == 6:
+            diharapkan = buat_kode_lisensi_perangkat(dev, nonce=nonce, mode=prefix)
+            if not hmac.compare_digest(kode_norm, diharapkan):
+                return False, "Kode lisensi tidak valid atau checksum tidak cocok."
+            target_dev = _normalisasi_device_id(device_id) if device_id else ambil_id_perangkat()
+            if dev != target_dev:
+                return False, (
+                    f"Kode lisensi ini terdaftar untuk perangkat {dev}, "
+                    f"bukan perangkat ini ({target_dev})."
+                )
+            label_mode = "Sandbox" if prefix == "SBX" else "Pro"
+            return True, f"Perangkat {dev} ({label_mode})"
 
     return False, "Kode lisensi tidak valid. Pastikan format sesuai bukti pembayaran."
 
@@ -189,6 +248,7 @@ class ManajerLisensi:
         batas_gardu_gratis: int = BATAS_GARDU_GRATIS,
         penyedia_tanggal: Optional[Callable[[], str]] = None,
         penyedia_waktu: Optional[Callable[[], datetime]] = None,
+        penyedia_device_id: Optional[Callable[[], str]] = None,
     ):
         self.settings = settings if settings is not None else _MemSettingsFallback()
         self.batas_gratis = max(1, int(batas_gratis))
@@ -196,6 +256,11 @@ class ManajerLisensi:
         self.batas_gardu_gratis = max(1, int(batas_gardu_gratis))
         self._penyedia_waktu = penyedia_waktu or datetime.now
         self._penyedia_tanggal = penyedia_tanggal or (lambda: self._penyedia_waktu().date().isoformat())
+        self._penyedia_device_id = penyedia_device_id or ambil_id_perangkat
+
+    def id_perangkat(self) -> str:
+        """Mengembalikan ID 1 perangkat (8 karakter kapital) yang sedang menjalankan plugin."""
+        return _normalisasi_device_id(self._penyedia_device_id()) or ambil_id_perangkat()
 
     def _hari_ini(self) -> str:
         return str(self._penyedia_tanggal() or date.today().isoformat())
@@ -231,8 +296,13 @@ class ManajerLisensi:
             self.settings.setValue(_KEY_TANGGAL, hari_ini)
 
     def is_pro(self) -> bool:
-        """Mengembalikan True jika lisensi Pro sudah aktif."""
-        return bool(self.settings.value(_KEY_PRO, False, type=bool))
+        """Mengembalikan True jika lisensi Pro aktif dan sesuai dengan ID perangkat saat ini."""
+        if not bool(self.settings.value(_KEY_PRO, False, type=bool)):
+            return False
+        dev_simpan = _normalisasi_device_id(str(self.settings.value(_KEY_DEVICE, "", type=str) or ""))
+        if dev_simpan and dev_simpan != self.id_perangkat():
+            return False
+        return True
 
     def pemilik_lisensi(self) -> str:
         """Mengembalikan nama pemilik lisensi jika sudah aktif."""
@@ -280,19 +350,22 @@ class ManajerLisensi:
         return self.sisa_kuota()
 
     def aktivasi_lisensi(self, kode: str) -> Tuple[bool, str]:
-        """Memvalidasi dan mengaktifkan lisensi Pro secara permanen di QgsSettings."""
-        valid, info = validasi_kode_lisensi(kode)
+        """Memvalidasi dan mengaktifkan lisensi Pro secara permanen untuk 1 perangkat ini."""
+        dev_ini = self.id_perangkat()
+        valid, info = validasi_kode_lisensi(kode, device_id=dev_ini)
         if not valid:
             return False, info
         self.settings.setValue(_KEY_PRO, True)
         self.settings.setValue(_KEY_KODE, (kode or "").strip().upper())
         self.settings.setValue(_KEY_PEMILIK, info)
-        return True, f"Lisensi Pro berhasil diaktifkan atas nama '{info}' (Akses Unlimited)."
+        self.settings.setValue(_KEY_DEVICE, dev_ini)
+        return True, f"Lisensi Pro berhasil diaktifkan atas nama '{info}' untuk perangkat {dev_ini}."
 
     def reset_kuota_untuk_uji(self) -> None:
         """Mengatur ulang kuota & status lisensi ke kondisi awal (khusus pengujian)."""
         self.settings.setValue(_KEY_PAKAI, 0)
         self.settings.setValue(_KEY_TANGGAL, self._hari_ini())
         self.settings.setValue(_KEY_PRO, False)
+        self.settings.setValue(_KEY_DEVICE, "")
         self.settings.setValue(_KEY_KODE, "")
         self.settings.setValue(_KEY_PEMILIK, "")
