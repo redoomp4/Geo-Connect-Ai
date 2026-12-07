@@ -829,7 +829,7 @@ class TestPipelineDanUI(unittest.TestCase):
             dlg.manajer_lisensi.reset_kuota_untuk_uji()
             dlg._perbarui_tampilan_lisensi()
             self.assertIn("5/5", dlg.lbl_lisensi.text())
-            self.assertEqual(dlg.btn_bayar.text(), "Upgrade Pro / Beli Lisensi")
+            self.assertEqual(dlg.btn_bayar.text(), "Upgrade Pro")
             self.assertTrue(dlg._overlay_kunci.isHidden())
             self.assertTrue(dlg._content_container.isEnabled())
             self.assertIsNone(dlg._content_container.graphicsEffect())

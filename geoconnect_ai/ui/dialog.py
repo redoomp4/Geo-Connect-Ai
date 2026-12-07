@@ -126,6 +126,36 @@ def get_no_pen():
     return getattr(Qt, "NoPen", 0)
 
 
+def get_pointing_cursor():
+    if hasattr(Qt, "CursorShape") and hasattr(Qt.CursorShape, "PointingHandCursor"):
+        return Qt.CursorShape.PointingHandCursor
+    return getattr(Qt, "PointingHandCursor", 13)
+
+
+_STYLE_INPUT_LISENSI = (
+    "QLineEdit { background-color: #FFFFFF; color: #201F20; "
+    "border: 1px solid #767574; border-radius: 6px; padding: 8px 10px; "
+    "font-family: Consolas, 'Courier New', monospace; font-size: 12px; } "
+    "QLineEdit:focus { border: 1.5px solid #2E5BFF; }"
+)
+_STYLE_BTN_BAYAR = (
+    "QPushButton { background-color: #2E5BFF; color: #FCFCFD; font-weight: 600; "
+    "padding: 8px 14px; border-radius: 6px; border: none; font-size: 12px; min-height: 22px; } "
+    "QPushButton:hover { background-color: #1E44D8; } "
+    "QPushButton:pressed { background-color: #1737B8; }"
+)
+_STYLE_BTN_AKTIVASI = (
+    "QPushButton { background-color: #141314; color: #FCFCFD; font-weight: 600; "
+    "padding: 8px 14px; border-radius: 6px; border: none; font-size: 12px; min-height: 22px; } "
+    "QPushButton:hover { background-color: #2B2A2B; }"
+)
+_STYLE_BTN_OUTLINE = (
+    "QPushButton { background-color: #FFFFFF; color: #201F20; font-weight: 600; "
+    "padding: 6px 12px; border-radius: 6px; border: 1px solid #767574; font-size: 11px; } "
+    "QPushButton:hover { background-color: #F7F6F6; }"
+)
+
+
 class PratinjauKanvasWidget(QWidget):
     """Widget kanvas pratinjau skema jaringan listrik interaktif (Gardu, JTR, APP, SLTR)."""
 
@@ -474,16 +504,18 @@ class GeoConnectAIDialog(QDialog):
 
         self.lbl_lisensi = QLabel("", header_widget)
         self.lbl_lisensi.setStyleSheet(
-            "background-color: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; "
-            "border-radius: 4px; padding: 2px 8px; font-weight: bold; font-size: 11px;"
+            "background-color: #F7F6F6; color: #201F20; border: 1px solid #E0E0DF; "
+            "border-radius: 4px; padding: 3px 8px; font-weight: 600; font-size: 11px;"
         )
         header_layout.addWidget(self.lbl_lisensi)
 
-        self.btn_bayar = QPushButton("Upgrade Pro / Beli Lisensi", header_widget)
+        self.btn_bayar = QPushButton("Upgrade Pro", header_widget)
+        self.btn_bayar.setCursor(get_pointing_cursor())
         self.btn_bayar.setStyleSheet(
-            "QPushButton { background-color: #D97706; color: white; font-weight: bold; "
-            "padding: 3px 10px; border-radius: 4px; border: 1px solid #B45309; font-size: 11px; } "
-            "QPushButton:hover { background-color: #B45309; }"
+            "QPushButton { background-color: #2E5BFF; color: #FCFCFD; font-weight: 600; "
+            "padding: 4px 12px; border-radius: 6px; border: none; font-size: 11px; } "
+            "QPushButton:hover { background-color: #1E44D8; } "
+            "QPushButton:pressed { background-color: #1737B8; }"
         )
         self.btn_bayar.clicked.connect(self._buka_dialog_pembayaran)
         header_layout.addWidget(self.btn_bayar)
@@ -1460,94 +1492,175 @@ class GeoConnectAIDialog(QDialog):
             pemilik = self.manajer_lisensi.pemilik_lisensi() or "Pro"
             self.lbl_lisensi.setText(f"Lisensi: PRO ({pemilik})")
             self.lbl_lisensi.setStyleSheet(
-                "background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; "
-                "border-radius: 4px; padding: 2px 8px; font-weight: bold; font-size: 11px;"
+                "background-color: #EAF7F0; color: #0F6B3E; border: 1px solid #B8DFC9; "
+                "border-radius: 4px; padding: 3px 8px; font-weight: 600; font-size: 11px;"
             )
             if hasattr(self, "btn_bayar"):
-                self.btn_bayar.setText("Lisensi Pro Aktif")
+                self.btn_bayar.setText("Kelola Lisensi")
+                self.btn_bayar.setStyleSheet(
+                    "QPushButton { background-color: #FFFFFF; color: #201F20; font-weight: 600; "
+                    "padding: 4px 12px; border-radius: 6px; border: 1px solid #767574; font-size: 11px; } "
+                    "QPushButton:hover { background-color: #F7F6F6; }"
+                )
         else:
             sisa = self.manajer_lisensi.sisa_kuota()
             if sisa > 1:
-                bg, fg, bd = "#ECFDF5", "#047857", "#A7F3D0"
+                bg, fg, bd = "#F7F6F6", "#201F20", "#E0E0DF"
             elif sisa == 1:
-                bg, fg, bd = "#FFFBEB", "#B45309", "#FDE68A"
+                bg, fg, bd = "#FFF3EB", "#9A3412", "#F0C3A5"
             else:
-                bg, fg, bd = "#FEF2F2", "#DC2626", "#FECACA"
+                bg, fg, bd = "#FEF2F2", "#991B1B", "#FECACA"
             self.lbl_lisensi.setText(f"Kuota Gratis: {sisa}/{BATAS_KUOTA_GRATIS} hari ini")
             self.lbl_lisensi.setStyleSheet(
                 f"background-color: {bg}; color: {fg}; border: 1px solid {bd}; "
-                "border-radius: 4px; padding: 2px 8px; font-weight: bold; font-size: 11px;"
+                "border-radius: 4px; padding: 3px 8px; font-weight: 600; font-size: 11px;"
             )
             if hasattr(self, "btn_bayar"):
-                self.btn_bayar.setText("Upgrade Pro / Beli Lisensi")
+                self.btn_bayar.setText("Upgrade Pro")
+                self.btn_bayar.setStyleSheet(
+                    "QPushButton { background-color: #2E5BFF; color: #FCFCFD; font-weight: 600; "
+                    "padding: 4px 12px; border-radius: 6px; border: none; font-size: 11px; } "
+                    "QPushButton:hover { background-color: #1E44D8; } "
+                    "QPushButton:pressed { background-color: #1737B8; }"
+                )
 
         self._sinkronkan_overlay_blur()
+
+    @staticmethod
+    def _set_feedback_lisensi(lbl: QLabel, teks: str = "", is_error: bool = False) -> None:
+        """Menampilkan umpan balik validasi lisensi secara inline tanpa pop-up berlebih."""
+        if not teks:
+            lbl.hide()
+            lbl.setText("")
+            return
+        if is_error:
+            bg, fg, bd = "#FEF2F2", "#991B1B", "#FECACA"
+        else:
+            bg, fg, bd = "#EAF7F0", "#0F6B3E", "#B8DFC9"
+        lbl.setText(teks)
+        lbl.setStyleSheet(
+            f"background-color: {bg}; color: {fg}; border: 1px solid {bd}; "
+            "border-radius: 6px; padding: 7px 10px; font-size: 11px; font-weight: 600;"
+        )
+        lbl.show()
+
+    def _buat_baris_device_id(self, parent: QWidget) -> QHBoxLayout:
+        """Membuat baris ID Perangkat (1 Device) beserta tombol salin inline."""
+        dev_id = self.manajer_lisensi.id_perangkat()
+        row_dev = QHBoxLayout()
+        row_dev.setSpacing(8)
+
+        lbl_dev = QLabel(
+            f"ID Perangkat: <span style='font-family: Consolas, monospace; font-weight: 700;'>{dev_id}</span>",
+            parent,
+        )
+        lbl_dev.setStyleSheet(
+            "font-size: 11px; color: #201F20; background-color: #F7F6F6; "
+            "border: 1px solid #E0E0DF; border-radius: 6px; padding: 6px 10px;"
+        )
+
+        btn_salin = QPushButton("Salin ID", parent)
+        btn_salin.setCursor(get_pointing_cursor())
+        btn_salin.setStyleSheet(_STYLE_BTN_OUTLINE)
+
+        def _salin_id():
+            cb = QApplication.clipboard()
+            if cb is not None:
+                cb.setText(dev_id)
+            btn_salin.setText("Tersalin")
+            self._catat_log(f"ID Perangkat '{dev_id}' disalin ke clipboard.", "INFO")
+
+        btn_salin.clicked.connect(_salin_id)
+        row_dev.addWidget(lbl_dev, 1)
+        row_dev.addWidget(btn_salin)
+        return row_dev
 
     def _bangun_overlay_pembayaran(self):
         """Membangun overlay paywall di tengah layar saat kuota habis atau dataset besar."""
         self._overlay_kunci = QWidget(self)
         self._overlay_kunci.setObjectName("overlayPembayaranPro")
-        self._overlay_kunci.setStyleSheet("QWidget#overlayPembayaranPro { background-color: rgba(15, 23, 42, 165); }")
+        self._overlay_kunci.setStyleSheet("QWidget#overlayPembayaranPro { background-color: rgba(20, 19, 20, 175); }")
 
         overlay_lay = QVBoxLayout(self._overlay_kunci)
         align_center = getattr(getattr(Qt, "AlignmentFlag", None), "AlignCenter", getattr(Qt, "AlignCenter", 0x84))
         overlay_lay.setAlignment(align_center)
 
         card = QFrame(self._overlay_kunci)
+        card.setObjectName("kartuPaywallPro")
         card.setFixedWidth(440)
         card.setStyleSheet(
-            "QFrame { background-color: #FFFFFF; border-radius: 10px; border: 1px solid #CBD5E1; }"
+            "QFrame#kartuPaywallPro { background-color: #FFFFFF; border-radius: 8px; border: 1px solid #E0E0DF; }"
         )
         card_lay = QVBoxLayout(card)
-        card_lay.setContentsMargins(24, 22, 24, 22)
-        card_lay.setSpacing(12)
+        card_lay.setContentsMargins(26, 24, 26, 24)
+        card_lay.setSpacing(10)
 
-        self._lbl_overlay_judul = QLabel("Kuota Gratis Hari Ini (5/5) Telah Habis", card)
-        self._lbl_overlay_judul.setStyleSheet("font-size: 15px; font-weight: bold; color: #DC2626; border: none;")
-        self._lbl_overlay_judul.setAlignment(align_center)
+        self._lbl_overlay_tag = QLabel("Kuota Harian Habis", card)
+        self._lbl_overlay_tag.setStyleSheet(
+            "background-color: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; "
+            "border-radius: 4px; padding: 3px 8px; font-size: 11px; font-weight: 600;"
+        )
+        self._lbl_overlay_tag.setSizePolicy(
+            getattr(QSizePolicy, "Maximum", 0), getattr(QSizePolicy, "Fixed", 0)
+        ) if "QSizePolicy" in globals() else None
+        card_lay.addWidget(self._lbl_overlay_tag, 0, get_align_left())
+
+        self._lbl_overlay_judul = QLabel(f"Kuota Gratis Hari Ini ({BATAS_KUOTA_GRATIS}/{BATAS_KUOTA_GRATIS}) Habis", card)
+        self._lbl_overlay_judul.setWordWrap(True)
+        self._lbl_overlay_judul.setStyleSheet("font-size: 16px; font-weight: 700; color: #201F20; border: none;")
+        self._lbl_overlay_judul.setAlignment(get_align_left())
         card_lay.addWidget(self._lbl_overlay_judul)
 
         self._lbl_overlay_ket = QLabel(
-            "Kuota gratis pulih otomatis setelah 1 hari, atau klik tombol di bawah untuk Upgrade Pro (akses Unlimited termasuk Data Master besar).",
+            "Kuota gratis akan pulih otomatis pukul 00:00, atau upgrade ke Lisensi Pro untuk akses tanpa batas pada 1 perangkat.",
             card,
         )
         self._lbl_overlay_ket.setWordWrap(True)
-        self._lbl_overlay_ket.setAlignment(align_center)
-        self._lbl_overlay_ket.setStyleSheet("font-size: 11px; color: #334155; border: none;")
+        self._lbl_overlay_ket.setAlignment(get_align_left())
+        self._lbl_overlay_ket.setStyleSheet("font-size: 12px; color: #494949; border: none;")
         card_lay.addWidget(self._lbl_overlay_ket)
 
-        self.btn_bayar_overlay = QPushButton("Bayar Sekarang (Buka di Browser)", card)
-        self.btn_bayar_overlay.setStyleSheet(
-            "QPushButton { background-color: #D97706; color: white; font-weight: bold; "
-            "padding: 9px 16px; border-radius: 6px; border: none; font-size: 12px; } "
-            "QPushButton:hover { background-color: #B45309; }"
-        )
+        card_lay.addLayout(self._buat_baris_device_id(card))
+
+        self.btn_bayar_overlay = QPushButton("Bayar via Midtrans", card)
+        self.btn_bayar_overlay.setCursor(get_pointing_cursor())
+        self.btn_bayar_overlay.setStyleSheet(_STYLE_BTN_BAYAR)
         self.btn_bayar_overlay.clicked.connect(lambda: buka_halaman_pembayaran(ambil_url_pembayaran()))
         card_lay.addWidget(self.btn_bayar_overlay)
 
+        pemisah = QFrame(card)
+        pemisah.setFrameShape(get_hline())
+        pemisah.setStyleSheet("background-color: #E0E0DF; max-height: 1px; border: none; margin: 4px 0;")
+        card_lay.addWidget(pemisah)
+
+        lbl_kode_overlay = QLabel("Kode Lisensi", card)
+        lbl_kode_overlay.setStyleSheet("font-size: 12px; font-weight: 600; color: #201F20; border: none;")
+        card_lay.addWidget(lbl_kode_overlay)
+
         self.txt_kode_overlay = QLineEdit(card)
         self.txt_kode_overlay.setPlaceholderText("Contoh: GC-SBX-A1B2C3D4-9F2A-7C8E10 atau GC-PRO-2026-PLN1")
-        self.txt_kode_overlay.setStyleSheet(
-            "QLineEdit { padding: 7px 10px; border: 1px solid #94A3B8; border-radius: 5px; font-size: 11px; }"
-        )
+        self.txt_kode_overlay.setStyleSheet(_STYLE_INPUT_LISENSI)
         card_lay.addWidget(self.txt_kode_overlay)
 
-        self.btn_aktifkan_overlay = QPushButton("Aktifkan Lisensi Pro", card)
-        self.btn_aktifkan_overlay.setStyleSheet(
-            "QPushButton { background-color: #059669; color: white; font-weight: bold; "
-            "padding: 8px 16px; border-radius: 6px; border: none; font-size: 12px; } "
-            "QPushButton:hover { background-color: #047857; }"
-        )
+        self._lbl_overlay_feedback = QLabel("", card)
+        self._lbl_overlay_feedback.setWordWrap(True)
+        self._lbl_overlay_feedback.hide()
+        card_lay.addWidget(self._lbl_overlay_feedback)
+
+        self.btn_aktifkan_overlay = QPushButton("Aktifkan Lisensi", card)
+        self.btn_aktifkan_overlay.setCursor(get_pointing_cursor())
+        self.btn_aktifkan_overlay.setStyleSheet(_STYLE_BTN_AKTIVASI)
 
         def _aktifkan_dari_overlay():
             ok, msg = self.manajer_lisensi.aktivasi_lisensi(self.txt_kode_overlay.text())
             if ok:
+                self._set_feedback_lisensi(self._lbl_overlay_feedback, "")
                 self._perbarui_tampilan_lisensi()
                 self._validasi_input()
                 self._catat_log(msg, "SUCCESS")
                 QMessageBox.information(self, "Aktivasi Berhasil", msg)
             else:
-                QMessageBox.warning(self, "Aktivasi Gagal", msg)
+                self._set_feedback_lisensi(self._lbl_overlay_feedback, msg, is_error=True)
 
         self.btn_aktifkan_overlay.clicked.connect(_aktifkan_dari_overlay)
         card_lay.addWidget(self.btn_aktifkan_overlay)
@@ -1564,14 +1677,18 @@ class GeoConnectAIDialog(QDialog):
         if terkunci:
             if hasattr(self, "_lbl_overlay_judul") and hasattr(self, "_lbl_overlay_ket"):
                 if pesan_khusus:
+                    if hasattr(self, "_lbl_overlay_tag"):
+                        self._lbl_overlay_tag.setText("Batas Paket Gratis")
                     self._lbl_overlay_judul.setText("Dataset Skala Besar Membutuhkan Pro")
                     self._lbl_overlay_ket.setText(pesan_khusus)
                 else:
                     sisa_waktu = self.manajer_lisensi.teks_waktu_tunggu_reset()
+                    if hasattr(self, "_lbl_overlay_tag"):
+                        self._lbl_overlay_tag.setText("Kuota Harian Habis")
                     self._lbl_overlay_judul.setText(f"Kuota Gratis Hari Ini ({BATAS_KUOTA_GRATIS}/{BATAS_KUOTA_GRATIS}) Habis")
                     self._lbl_overlay_ket.setText(
-                        f"Kuota gratis akan pulih otomatis dalam {sisa_waktu} lagi (pukul 00:00), "
-                        "atau klik tombol di bawah untuk Upgrade Pro (Unlimited + Data Master besar)."
+                        f"Kuota gratis pulih otomatis dalam {sisa_waktu} lagi (pukul 00:00). "
+                        "Upgrade ke Pro untuk memproses data master tanpa batas pada 1 perangkat."
                     )
             blur = QGraphicsBlurEffect(self._content_container)
             blur.setBlurRadius(8.0)
@@ -1591,113 +1708,101 @@ class GeoConnectAIDialog(QDialog):
             self._overlay_kunci.setGeometry(self.rect())
 
     def _buka_dialog_pembayaran(self):
-        """Membuka jendela pembayaran Pro (link Chrome) dan aktivasi kode lisensi."""
+        """Membuka jendela pembayaran Pro (link Midtrans di browser) dan aktivasi kode lisensi."""
         dlg = QDialog(self)
-        dlg.setWindowTitle("Upgrade GeoConnect-AI Pro — Pembayaran & Aktivasi")
-        dlg.resize(460, 260)
+        dlg.setWindowTitle("Aktivasi Lisensi GeoConnect-AI Pro")
+        dlg.resize(470, 360)
+        dlg.setStyleSheet("QDialog { background-color: #FFFFFF; }")
         v_lay = QVBoxLayout(dlg)
+        v_lay.setContentsMargins(22, 20, 22, 20)
+        v_lay.setSpacing(12)
 
         if self.manajer_lisensi.is_pro():
             info_teks = (
-                f"<b>Status: Lisensi Pro Aktif</b> (Pemilik: {self.manajer_lisensi.pemilik_lisensi()}).<br>"
-                "Anda memiliki akses tanpa batas (Unlimited) untuk seluruh fitur GeoConnect-AI."
+                f"<b>Status: Lisensi Pro Aktif</b> ({self.manajer_lisensi.pemilik_lisensi()})<br>"
+                "Akses penuh tanpa batas aktif untuk perangkat yang terdaftar di bawah ini."
             )
+            bg_box, bd_box = "#EAF7F0", "#B8DFC9"
         else:
             sisa = self.manajer_lisensi.sisa_kuota()
+            sisa_waktu = self.manajer_lisensi.teks_waktu_tunggu_reset()
             info_teks = (
-                f"<b>Sisa Kuota Uji Coba Gratis: {sisa} dari {BATAS_KUOTA_GRATIS} kali pemakaian.</b><br>"
-                "Untuk membuka akses penuh tanpa batas:<br>"
-                "1. Klik tombol <b>Bayar via Chrome</b> di bawah untuk membuka halaman pembayaran.<br>"
-                "2. Setelah pembayaran berhasil, masukkan kode lisensi yang diterima."
+                f"<b>Sisa Kuota Gratis: {sisa} dari {BATAS_KUOTA_GRATIS} kali hari ini</b><br>"
+                f"Kuota pulih otomatis dalam {sisa_waktu} lagi (pukul 00:00). "
+                "Lakukan pembayaran Midtrans Sandbox lalu aktifkan kode untuk akses penuh 1 perangkat."
             )
+            bg_box, bd_box = "#F7F6F6", "#E0E0DF"
 
         lbl_info = QLabel(info_teks, dlg)
         lbl_info.setWordWrap(True)
-        lbl_info.setStyleSheet("font-size: 11px; color: #1E293B; padding: 4px;")
+        lbl_info.setStyleSheet(
+            f"font-size: 12px; color: #201F20; background-color: {bg_box}; "
+            f"border: 1px solid {bd_box}; border-radius: 6px; padding: 10px 12px;"
+        )
         v_lay.addWidget(lbl_info)
 
-        dev_id = self.manajer_lisensi.id_perangkat()
-        row_dev = QHBoxLayout()
-        lbl_dev = QLabel(f"ID Perangkat (1 Device): <b>{dev_id}</b>", dlg)
-        lbl_dev.setStyleSheet(
-            "font-size: 11px; color: #0F172A; background-color: #F1F5F9; "
-            "border: 1px solid #CBD5E1; border-radius: 4px; padding: 5px 8px;"
-        )
-        btn_salin_dev = QPushButton("Salin ID", dlg)
-        btn_salin_dev.setStyleSheet(
-            "QPushButton { background-color: #E2E8F0; color: #0F172A; font-weight: bold; "
-            "padding: 5px 10px; border-radius: 4px; font-size: 11px; } "
-            "QPushButton:hover { background-color: #CBD5E1; }"
-        )
+        v_lay.addLayout(self._buat_baris_device_id(dlg))
 
-        def _salin_id_perangkat():
-            cb = QApplication.clipboard()
-            if cb is not None:
-                cb.setText(dev_id)
-            self._catat_log(f"ID Perangkat '{dev_id}' disalin ke clipboard.", "INFO")
-            QMessageBox.information(
-                dlg,
-                "ID Perangkat Disalin",
-                f"ID Perangkat {dev_id} sudah disalin. Tempel di halaman sukses pembayaran untuk membuat kode lisensi perangkat ini.",
-            )
-
-        btn_salin_dev.clicked.connect(_salin_id_perangkat)
-        row_dev.addWidget(lbl_dev, 1)
-        row_dev.addWidget(btn_salin_dev)
-        v_lay.addLayout(row_dev)
-
-        btn_chrome = QPushButton("Bayar Sekarang (Buka Link di Chrome)", dlg)
-        btn_chrome.setStyleSheet(
-            "QPushButton { background-color: #D97706; color: white; font-weight: bold; "
-            "padding: 7px 14px; border-radius: 4px; } "
-            "QPushButton:hover { background-color: #B45309; }"
-        )
+        btn_chrome = QPushButton("Bayar via Midtrans", dlg)
+        btn_chrome.setCursor(get_pointing_cursor())
+        btn_chrome.setStyleSheet(_STYLE_BTN_BAYAR)
 
         def _klik_bayar_chrome():
             target_url = ambil_url_pembayaran()
             ok = buka_halaman_pembayaran(target_url)
             if ok:
-                self._catat_log(f"Membuka halaman pembayaran di browser: {target_url}", "INFO_HIGHLIGHT")
+                self._catat_log(f"Membuka halaman pembayaran Midtrans di browser: {target_url}", "INFO_HIGHLIGHT")
             else:
-                QMessageBox.information(
-                    dlg,
-                    "Tautan Pembayaran",
-                    f"Silakan buka tautan pembayaran berikut di Chrome:\n{target_url}",
+                self._set_feedback_lisensi(
+                    lbl_feedback,
+                    f"Gagal membuka browser otomatis. Buka tautan ini di Chrome: {target_url}",
+                    is_error=True,
                 )
 
         btn_chrome.clicked.connect(_klik_bayar_chrome)
         v_lay.addWidget(btn_chrome)
 
-        form_kode = QFormLayout()
+        lbl_kode = QLabel("Kode Lisensi", dlg)
+        lbl_kode.setStyleSheet("font-size: 12px; font-weight: 600; color: #201F20;")
+        v_lay.addWidget(lbl_kode)
+
         txt_kode = QLineEdit(dlg)
         txt_kode.setPlaceholderText("Contoh: GC-SBX-A1B2C3D4-9F2A-7C8E10 atau GC-PRO-2026-PLN1")
-        form_kode.addRow("Kode Lisensi:", txt_kode)
-        v_lay.addLayout(form_kode)
+        txt_kode.setStyleSheet(_STYLE_INPUT_LISENSI)
+        v_lay.addWidget(txt_kode)
+
+        lbl_feedback = QLabel("", dlg)
+        lbl_feedback.setWordWrap(True)
+        lbl_feedback.hide()
+        v_lay.addWidget(lbl_feedback)
 
         row_btn = QHBoxLayout()
+        row_btn.setSpacing(8)
         btn_aktifkan = QPushButton("Aktifkan Lisensi", dlg)
-        btn_aktifkan.setStyleSheet(
-            "QPushButton { background-color: #059669; color: white; font-weight: bold; "
-            "padding: 6px 14px; border-radius: 4px; }"
-        )
+        btn_aktifkan.setCursor(get_pointing_cursor())
+        btn_aktifkan.setStyleSheet(_STYLE_BTN_AKTIVASI)
+
         btn_tutup = QPushButton("Tutup", dlg)
+        btn_tutup.setCursor(get_pointing_cursor())
+        btn_tutup.setStyleSheet(_STYLE_BTN_OUTLINE)
 
         def _klik_aktifkan():
             ok, msg = self.manajer_lisensi.aktivasi_lisensi(txt_kode.text())
             if ok:
+                self._set_feedback_lisensi(lbl_feedback, "")
                 self._perbarui_tampilan_lisensi()
                 self._validasi_input()
                 self._catat_log(msg, "SUCCESS")
                 QMessageBox.information(dlg, "Aktivasi Berhasil", msg)
                 dlg.accept()
             else:
-                QMessageBox.warning(dlg, "Aktivasi Gagal", msg)
+                self._set_feedback_lisensi(lbl_feedback, msg, is_error=True)
 
         btn_aktifkan.clicked.connect(_klik_aktifkan)
         btn_tutup.clicked.connect(dlg.reject)
         row_btn.addStretch()
-        row_btn.addWidget(btn_aktifkan)
         row_btn.addWidget(btn_tutup)
+        row_btn.addWidget(btn_aktifkan)
         v_lay.addLayout(row_btn)
 
         eq_fn = getattr(dlg, "exec", getattr(dlg, "exec_", None))

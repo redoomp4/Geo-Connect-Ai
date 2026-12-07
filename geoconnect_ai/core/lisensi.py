@@ -23,7 +23,7 @@ import webbrowser
 BATAS_KUOTA_GRATIS = 5
 BATAS_APP_GRATIS = 500
 BATAS_GARDU_GRATIS = 50
-URL_PEMBAYARAN_PRO = "https://app.sandbox.midtrans.com/payment-links/4c439a39-7925-46e4-89b0-e0ff3e2841c5-VHQLyxaW"
+URL_PEMBAYARAN_PRO = "https://app.sandbox.midtrans.com/payment-links/3b9aedf0-bd97-4a7c-9cee-ebd4a8e29a33-FfWKFSBI"
 _KUNCI_DEV_FALLBACK = "GeoConnectAI-Dev-Local-Fallback"
 
 # Kode demo resmi untuk pengujian akademik / demo tanpa server backend
