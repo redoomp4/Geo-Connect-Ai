@@ -796,11 +796,22 @@ h2 {
   gap: 20px;
 }
 
+.closing-inner .action-row {
+  margin-bottom: 0;
+}
+
 @media (min-width: 820px) {
   .closing-inner {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    gap: 32px;
+  }
+
+  .closing-inner .action-row {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    justify-content: flex-end;
   }
 }
 
