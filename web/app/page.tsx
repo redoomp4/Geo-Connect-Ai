@@ -68,10 +68,10 @@ export default function HomePage() {
 
             <div className="media-frame hero-enter">
               <img
-                src="/assets/geoconnect-ai-ui-mockup.png?v=2"
-                alt="Tampilan dialog GeoConnect-AI di QGIS bersama peta pratinjau dan log proses"
-                width={1470}
-                height={975}
+                src="/assets/geoconnect-ai-ui-mockup.png?v=3"
+                alt="Tampilan dialog GeoConnect-AI di QGIS bersama peta Google Maps dan log proses"
+                width={1453}
+                height={973}
               />
               <div className="media-caption">
                 Pilih layer gardu hingga APP di sebelah kiri, pantau peta jaringan di kanan, lalu ekspor hasil bersihnya ke GeoPackage atau Excel.
