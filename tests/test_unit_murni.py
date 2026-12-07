@@ -406,6 +406,7 @@ class TestKeamananRahasiaDanEnv(unittest.TestCase):
                 f"URL pembayaran default harus portal /bayar Vercel, dapat: {url}",
             )
             self.assertIn("device=", url)
+            self.assertIn("src=qgis", url)
         finally:
             if lama_url is not None:
                 os.environ["GEOCONNECT_PAYMENT_URL"] = lama_url

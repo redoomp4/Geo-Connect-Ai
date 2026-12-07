@@ -113,7 +113,7 @@ def ambil_url_pembayaran(device_id: Optional[str] = None) -> str:
             dev = _normalisasi_device_id(device_id) if device_id else ambil_id_perangkat()
             if dev:
                 pemisah = "&" if "?" in target else "?"
-                target = f"{target}{pemisah}device={dev}"
+                target = f"{target}{pemisah}device={dev}&src=qgis"
     return target
 
 

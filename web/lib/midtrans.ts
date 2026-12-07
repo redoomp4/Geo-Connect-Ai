@@ -122,6 +122,79 @@ export async function createMidtransSnapTransaction(
   };
 }
 
+export interface MidtransOrderStatusResult {
+  paid: boolean;
+  transactionStatus: string;
+  reason?: string;
+}
+
+/**
+ * Memverifikasi status transaksi asli ke server Midtrans (/v2/{order_id}/status)
+ * sehingga kode lisensi tidak bisa diterbitkan tanpa pembayaran nyata yang lunas.
+ */
+export async function fetchMidtransOrderStatus(
+  orderId: string,
+  serverKey: string
+): Promise<MidtransOrderStatusResult> {
+  const cleanOrder = String(orderId ?? "").trim();
+  const cleanKey = (serverKey ?? "").trim();
+  if (!cleanOrder) {
+    return { paid: false, transactionStatus: "missing", reason: "ID pesanan tidak ditemukan." };
+  }
+  if (!cleanKey || cleanKey.startsWith("GANTI_DENGAN_")) {
+    return {
+      paid: false,
+      transactionStatus: "unconfigured",
+      reason: "MIDTRANS_SERVER_KEY belum dikonfigurasi pada server.",
+    };
+  }
+
+  const baseHost = cleanKey.startsWith("SB-Mid-server-")
+    ? "https://api.sandbox.midtrans.com"
+    : "https://api.midtrans.com";
+  const endpoint = `${baseHost}/v2/${encodeURIComponent(cleanOrder)}/status`;
+  const authHeader = `Basic ${Buffer.from(`${cleanKey}:`, "utf8").toString("base64")}`;
+
+  const response = await fetch(endpoint, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: authHeader,
+    },
+    cache: "no-store",
+  });
+
+  const data = (await response.json()) as {
+    status_code?: string;
+    transaction_status?: string;
+    fraud_status?: string;
+    status_message?: string;
+  };
+
+  if (!response.ok || data.status_code === "404") {
+    return {
+      paid: false,
+      transactionStatus: "not_found",
+      reason: data.status_message || "Transaksi belum ditemukan di server Midtrans.",
+    };
+  }
+
+  const trxStatus = String(data.transaction_status ?? "").trim();
+  const mapped = mapMidtransStatus(trxStatus, data.fraud_status);
+  if (mapped !== "paid") {
+    return {
+      paid: false,
+      transactionStatus: trxStatus || "pending",
+      reason: `Pembayaran Midtrans belum lunas (status saat ini: ${trxStatus || "pending"}).`,
+    };
+  }
+
+  return {
+    paid: true,
+    transactionStatus: trxStatus,
+  };
+}
+
 /**
  * Menghitung signature_key Midtrans resmi:
  * SHA512(order_id + status_code + gross_amount + ServerKey).

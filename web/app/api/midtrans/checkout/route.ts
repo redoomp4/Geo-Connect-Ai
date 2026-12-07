@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { normalizeDeviceId } from "@/lib/license";
+import { createCheckoutToken, normalizeDeviceId } from "@/lib/license";
 import { createMidtransSnapTransaction } from "@/lib/midtrans";
 
 interface CheckoutBody {
   deviceId?: string;
+  source?: string;
 }
 
 const LICENSE_PRICE_IDR = 50000;
@@ -19,20 +20,31 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (body.source !== "qgis") {
+    return NextResponse.json(
+      {
+        ok: false,
+        message: "Sesi pembayaran hanya dapat dimulai dari tombol Upgrade Pro di dalam plugin QGIS.",
+      },
+      { status: 403 }
+    );
+  }
+
   const deviceId = normalizeDeviceId(body.deviceId);
   if (deviceId.length < 4) {
     return NextResponse.json(
       {
         ok: false,
-        message: "Masukkan ID Perangkat minimal 4 karakter sebelum lanjut ke pembayaran Midtrans.",
+        message: "ID Perangkat tidak valid. Buka ulang halaman ini dari tombol Bayar di plugin QGIS.",
       },
       { status: 400 }
     );
   }
 
   const baseOrigin = (process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin).replace(/\/$/, "");
-  const finishUrl = `${baseOrigin}/bayar?device=${encodeURIComponent(deviceId)}`;
   const orderId = `GC-${deviceId}-${Date.now()}`;
+  const checkoutSig = createCheckoutToken(orderId, deviceId);
+  const finishUrl = `${baseOrigin}/bayar?device=${encodeURIComponent(deviceId)}&sig=${encodeURIComponent(checkoutSig)}`;
 
   try {
     const snap = await createMidtransSnapTransaction(

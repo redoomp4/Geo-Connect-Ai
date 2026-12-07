@@ -34,6 +34,38 @@ function safeEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+/**
+ * Membuat tanda tangan HMAC untuk mengikat sesi order Midtrans ke ID perangkat,
+ * mencegah pemalsuan query parameter callback ?order_id=...&status_code=200.
+ */
+export function createCheckoutToken(
+  orderId: string,
+  rawDeviceId: string,
+  secret?: string
+): string {
+  const cleanOrder = String(orderId ?? "").trim();
+  const deviceId = normalizeDeviceId(rawDeviceId);
+  return crypto
+    .createHmac("sha256", resolveSecret(secret))
+    .update(`CHECKOUT:${cleanOrder}:${deviceId}`, "utf8")
+    .digest("hex")
+    .slice(0, 24);
+}
+
+export function verifyCheckoutToken(
+  orderId: string,
+  rawDeviceId: string,
+  token: string | null | undefined,
+  secret?: string
+): boolean {
+  const cleanToken = String(token ?? "").trim().toLowerCase();
+  if (cleanToken.length !== 24) {
+    return false;
+  }
+  const expected = createCheckoutToken(orderId, rawDeviceId, secret);
+  return safeEqual(cleanToken, expected);
+}
+
 export interface GenerateLicenseOptions {
   nonce?: string;
   mode?: LicenseMode;

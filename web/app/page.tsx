@@ -45,8 +45,8 @@ export default function HomePage() {
                 <a className="btn-primary" href="/assets/geoconnect_ai.zip" download>
                   Unduh Plugin QGIS (.zip)
                 </a>
-                <Link className="btn-secondary" href="/bayar">
-                  Upgrade ke Pro
+                <Link className="btn-secondary" href="/#paket">
+                  Lihat Paket Pro
                 </Link>
               </div>
 
@@ -189,8 +189,8 @@ export default function HomePage() {
                   </ul>
                 </div>
                 <div className="action-row">
-                  <Link className="btn-primary" href="/bayar">
-                    Bayar via Midtrans Sandbox
+                  <Link className="btn-primary" href="/#pasang">
+                    Aktivasi dari Plugin QGIS
                   </Link>
                 </div>
               </div>
@@ -268,8 +268,8 @@ export default function HomePage() {
               <a className="btn-primary" href="/assets/geoconnect_ai.zip" download>
                 Unduh Plugin (.zip)
               </a>
-              <Link className="btn-secondary" href="/bayar">
-                Upgrade ke Pro
+              <Link className="btn-secondary" href="/#pasang">
+                Cara Pasang di QGIS
               </Link>
             </div>
           </div>

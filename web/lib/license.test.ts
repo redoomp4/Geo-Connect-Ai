@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { generateDeviceLicense, verifyDeviceLicense } from "./license.ts";
+import {
+  createCheckoutToken,
+  generateDeviceLicense,
+  verifyCheckoutToken,
+  verifyDeviceLicense,
+} from "./license.ts";
 import {
   buildSnapTransactionPayload,
   computeMidtransSignature,
@@ -82,6 +87,18 @@ test("buildSnapTransactionPayload menyertakan callbacks.finish ke /bayar beserta
   assert.equal(payload.transaction_details.order_id, "GC-A1B2C3D4-123");
   assert.equal(payload.transaction_details.gross_amount, 50000);
   assert.equal(payload.callbacks.finish, "https://geo-connect-ai.vercel.app/bayar?device=A1B2C3D4");
+});
+
+test("createCheckoutToken dan verifyCheckoutToken mencegah pemalsuan URL callback pembayaran", () => {
+  const secret = "SecretUjiNextJS32KarakterAman1234";
+  const orderId = "GC-A1B2C3D4-1796685000";
+  const dev = "A1B2C3D4";
+  const token = createCheckoutToken(orderId, dev, secret);
+
+  assert.equal(verifyCheckoutToken(orderId, dev, token, secret), true);
+  assert.equal(verifyCheckoutToken("GC-ORDER-PALSU", dev, token, secret), false);
+  assert.equal(verifyCheckoutToken(orderId, "FFFF0000", token, secret), false);
+  assert.equal(verifyCheckoutToken(orderId, dev, "0".repeat(24), secret), false);
 });
 
 test("kode antarmuka web bebas em-dash dan secret hardcode", () => {
