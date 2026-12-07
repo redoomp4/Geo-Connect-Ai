@@ -96,9 +96,9 @@ export default function HomePage() {
               <Reveal>
                 <article className="showcase-row">
                   <div className="showcase-copy">
-                    <h3>Ujung JTR Menempel Presisi ke Gardu Tanpa Sudut V</h3>
+                    <h3>Jalur JTR Menempel Rapi ke Gardu Tanpa Belokan Patah</h3>
                     <p>
-                      Garis JTR yang hampir menyentuh gardu ditarik lurus ke titik simpulnya tanpa menarik bagian jalan di belakangnya, dan jalur yang terputus disambungkan kembali tanpa membuat belokan patah.
+                      Garis JTR yang terputus di dekat gardu langsung disambungkan presisi ke tiang atau gardu terdekat. Arah lintasan jalan tetap lurus tanpa tarikan miring berbentuk V.
                     </p>
                   </div>
                   <div className="media-frame showcase-media">
@@ -115,9 +115,9 @@ export default function HomePage() {
               <Reveal delayMs={60}>
                 <article className="showcase-row is-reversed">
                   <div className="showcase-copy">
-                    <h3>Aset Wilayah Tetangga Tidak Lagi Ikut Terbawa</h3>
+                    <h3>Batas Kawasan Per Gardu Terpisah Otomatis</h3>
                     <p>
-                      Pada file proyek gabungan yang memuat banyak gardu, fitur yang berada di luar kawasan fisik gardu tujuan disaring keluar dan dikelompokkan rapi ke dalam Layer Group masing-masing.
+                      Saat membuka file gabungan banyak wilayah, aset milik gardu tetangga tidak lagi ikut tercampur. Data per gardu langsung disaring dan dikelompokkan ke Layer Group masing-masing.
                     </p>
                   </div>
                   <div className="media-frame showcase-media">
@@ -134,9 +134,9 @@ export default function HomePage() {
               <Reveal delayMs={100}>
                 <article className="showcase-row">
                   <div className="showcase-copy">
-                    <h3>Pelanggan Terpencil Tersambung Rapi Mengikuti Arah Tiang</h3>
+                    <h3>Pelanggan Terpencil Tersambung ke Tiang Terdekat</h3>
                     <p>
-                      Titik kWh meter yang masih merah otomatis dicarikan rute SLTR menuju tiang terdekat secara berantai, menghindari garis menyilang dan langsung menandai pelanggan yang berhasil tersambung hijau.
+                      Titik kWh meter yang masih merah otomatis mendapatkan jalur SLTR berantai mengikuti susunan tiang, bebas garis menyilang, dan langsung berubah hijau tanda siap ekspor.
                     </p>
                   </div>
                   <div className="media-frame showcase-media">
@@ -169,14 +169,14 @@ export default function HomePage() {
               <Reveal className="reveal-fill">
                 <div className="plan-card">
                   <div>
-                    <span className="plan-label">Pemakaian Harian</span>
+                    <span className="plan-label">Mulai Gratis</span>
                     <h3 className="panel-title">Gratis (Default)</h3>
                     <p className="plan-price">Rp 0 / hari</p>
                     <ul className="plan-list">
-                      <li>Kuota 5 kali proses setiap hari</li>
-                      <li>Pulih kembali menjadi 5/5 setiap pukul 00:00</li>
-                      <li>Cocok untuk uji per gardu hingga 500 APP dan 50 Gardu</li>
-                      <li>Ekspor ke GeoPackage, Shapefile, GeoJSON, dan Excel</li>
+                      <li>Bisa langsung dipakai 5 kali proses setiap hari</li>
+                      <li>Kuota pulih otomatis menjadi 5/5 setiap pukul 00:00</li>
+                      <li>Mendukung dataset uji hingga 500 APP dan 50 Gardu</li>
+                      <li>Ekspor hasil rapi ke GeoPackage, Shapefile, GeoJSON, dan Excel</li>
                     </ul>
                   </div>
                   <a className="btn-secondary" href="/assets/geoconnect_ai.zip" download>
@@ -188,14 +188,14 @@ export default function HomePage() {
               <Reveal delayMs={80} className="reveal-fill">
                 <div className="plan-card is-pro">
                   <div>
-                    <span className="plan-label">Sekali Bayar per Perangkat</span>
+                    <span className="plan-label">Akses Penuh (1 Perangkat)</span>
                     <h3 className="panel-title">GeoConnect-AI Pro</h3>
-                    <p className="plan-price">Akses Penuh (1 Device)</p>
+                    <p className="plan-price">Aktivasi 1 Perangkat</p>
                     <ul className="plan-list">
-                      <li>Proses berulang kali tanpa batas kuota harian</li>
-                      <li>Bebas memproses data master besar (&gt; 500 APP / &gt; 50 Gardu)</li>
-                      <li>Kode lisensi unik per transaksi dan terikat pada 1 ID perangkat</li>
-                      <li>Pembayaran langsung dari dialog plugin lewat Midtrans Sandbox</li>
+                      <li>Jalankan proses berulang kali tanpa batas kuota harian</li>
+                      <li>Bebas mengolah data master berskala besar (&gt; 500 APP / &gt; 50 Gardu)</li>
+                      <li>Lisensi aktif permanen untuk 1 perangkat kerja Anda</li>
+                      <li>Pembayaran aman dan terverifikasi otomatis lewat Midtrans</li>
                     </ul>
                   </div>
                   <div className="action-row">
