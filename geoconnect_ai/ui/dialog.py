@@ -13,6 +13,7 @@ from typing import Optional
 try:
     from qgis.core import (
         QgsCoordinateReferenceSystem,
+        QgsCoordinateTransform,
         QgsFeature,
         QgsFeatureRequest,
         QgsField,
@@ -20,6 +21,7 @@ try:
         QgsGeometry,
         QgsMapLayerProxyModel,
         QgsProject,
+        QgsRasterLayer,
         QgsRectangle,
         QgsSettings,
         QgsVectorLayer,
@@ -29,6 +31,10 @@ try:
         QgsFieldComboBox,
         QgsMapLayerComboBox,
     )
+    try:
+        from qgis.gui import QgsMapCanvas
+    except ImportError:
+        QgsMapCanvas = None
     from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QCoreApplication
     from qgis.PyQt.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPen, QPolygonF, QTextCharFormat
     from qgis.PyQt.QtWidgets import (
@@ -157,294 +163,256 @@ _STYLE_BTN_OUTLINE = (
 
 
 class PratinjauKanvasWidget(QWidget):
-    """Widget kanvas pratinjau skema jaringan listrik interaktif (Gardu, JTR, APP, SLTR)."""
+    """Widget kanvas peta QGIS + Google Maps untuk menampilkan lokasi dan hasil pipeline."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, iface=None):
         super().__init__(parent)
-        self.setMinimumHeight(240)
+        self._iface = iface
         self.data_hasil = None
         self.layer_gardu = None
+        self._mode_basemap = "y"  # "y" = Satelit + label jalan, "m" = Peta Jalan Google Maps
+        self._basemap_layer = None
+        self._paksa_basemap_google = False
+
+        self.setMinimumHeight(250)
+        root_lay = QVBoxLayout(self)
+        root_lay.setContentsMargins(0, 0, 0, 0)
+        root_lay.setSpacing(6)
+
+        bar_lay = QHBoxLayout()
+        bar_lay.setSpacing(6)
+
+        self._lbl_info_peta = QLabel("Google Maps + Layer QGIS", self)
+        self._lbl_info_peta.setStyleSheet("font-size: 11px; font-weight: 600; color: #494949;")
+        bar_lay.addWidget(self._lbl_info_peta, 1)
+
+        self.btn_mode_gmaps = QPushButton("Mode: Satelit", self)
+        self.btn_mode_gmaps.setCursor(get_pointing_cursor())
+        self.btn_mode_gmaps.setStyleSheet(_STYLE_BTN_OUTLINE)
+        self.btn_mode_gmaps.clicked.connect(self._toggle_mode_google_maps)
+        bar_lay.addWidget(self.btn_mode_gmaps)
+
+        self.btn_sinkron_peta = QPushButton("Sinkron Peta", self)
+        self.btn_sinkron_peta.setCursor(get_pointing_cursor())
+        self.btn_sinkron_peta.setStyleSheet(_STYLE_BTN_OUTLINE)
+        self.btn_sinkron_peta.clicked.connect(self.sinkronkan_dari_qgis)
+        bar_lay.addWidget(self.btn_sinkron_peta)
+
+        root_lay.addLayout(bar_lay)
+
+        if QgsMapCanvas is not None:
+            self._map_canvas = QgsMapCanvas(self)
+            self._map_canvas.setCanvasColor(QColor("#F7F6F6"))
+            self._map_canvas.enableAntiAliasing(True)
+            self._map_canvas.setMinimumHeight(210)
+            root_lay.addWidget(self._map_canvas, 1)
+            self.sinkronkan_dari_qgis()
+        else:
+            self._map_canvas = None
+            lbl_fb = QLabel("QgsMapCanvas tidak tersedia pada lingkungan ini.", self)
+            lbl_fb.setStyleSheet(
+                "background-color: #F7F6F6; color: #606060; border: 1px solid #E0E0DF; "
+                "border-radius: 6px; padding: 16px; font-size: 11px;"
+            )
+            root_lay.addWidget(lbl_fb, 1)
+
+    def _buat_layer_google_maps(self):
+        """Membuat layer basemap XYZ Google Maps tanpa memasukkannya ke panel layer proyek."""
+        uri = (
+            f"type=xyz&url=https://mt1.google.com/vt/lyrs={self._mode_basemap}"
+            "&x=%7Bx%7D&y=%7By%7D&z=%7Bz%7D&zmax=20&zmin=0"
+        )
+        nama = "Google Satellite" if self._mode_basemap == "y" else "Google Maps"
+        lyr = QgsRasterLayer(uri, nama, "wms")
+        if lyr is not None and lyr.isValid():
+            return lyr
+        return None
+
+    def _ambil_layer_aktif_qgis(self):
+        """Mengambil daftar layer aktif dari kanvas QGIS utama atau QgsProject."""
+        if self._iface is not None and hasattr(self._iface, "mapCanvas"):
+            try:
+                canvas = self._iface.mapCanvas()
+                if canvas is not None:
+                    layers = [l for l in canvas.layers() if l is not None and l.isValid()]
+                    if layers:
+                        return layers
+            except Exception:
+                pass
+
+        try:
+            proj = QgsProject.instance()
+            checked = list(proj.layerTreeRoot().checkedLayers()) if proj.layerTreeRoot() else []
+            if checked:
+                return [l for l in checked if l is not None and l.isValid()]
+            return [l for l in proj.mapLayers().values() if l is not None and l.isValid()]
+        except Exception:
+            return []
+
+    def _toggle_mode_google_maps(self):
+        """Mengganti basemap Google Maps antara mode Satelit dan Peta Jalan."""
+        self._mode_basemap = "m" if self._mode_basemap == "y" else "y"
+        self._paksa_basemap_google = True
+        self.btn_mode_gmaps.setText("Mode: Peta Jalan" if self._mode_basemap == "m" else "Mode: Satelit")
+        if self.data_hasil is not None and getattr(self.data_hasil, "sukses", False):
+            self.set_hasil(self.data_hasil, layer_gardu=self.layer_gardu)
+        else:
+            self.sinkronkan_dari_qgis()
+
+    def _perbarui_kanvas_dengan_layer(self, layers_depan, paksa_extent=None):
+        """Menampilkan layer aktif/hasil di atas basemap Google Maps pada QgsMapCanvas."""
+        if self._map_canvas is None:
+            return
+
+        layers_valid = [l for l in layers_depan if l is not None and l.isValid()]
+        sudah_ada_raster = any(isinstance(l, QgsRasterLayer) for l in layers_valid)
+
+        if self._paksa_basemap_google:
+            layers_vektor = [l for l in layers_valid if not isinstance(l, QgsRasterLayer)]
+        else:
+            layers_vektor = layers_valid
+
+        self._basemap_layer = None
+        layers_final = list(layers_vektor)
+        if self._paksa_basemap_google or not sudah_ada_raster:
+            gmaps = self._buat_layer_google_maps()
+            if gmaps is not None:
+                self._basemap_layer = gmaps
+                layers_final.append(gmaps)
+
+        target_crs = QgsCoordinateReferenceSystem("EPSG:3857")
+        if self._iface is not None and hasattr(self._iface, "mapCanvas"):
+            try:
+                mc = self._iface.mapCanvas()
+                if mc is not None and mc.mapSettings().destinationCrs().isValid():
+                    target_crs = mc.mapSettings().destinationCrs()
+            except Exception:
+                pass
+
+        try:
+            self._map_canvas.setDestinationCrs(target_crs)
+        except Exception:
+            pass
+
+        self._map_canvas.setLayers(layers_final)
+
+        extent_tujuan = None
+        if paksa_extent is not None and not paksa_extent.isEmpty():
+            extent_tujuan = paksa_extent
+        elif self._iface is not None and hasattr(self._iface, "mapCanvas"):
+            try:
+                mc = self._iface.mapCanvas()
+                if mc is not None and not mc.extent().isEmpty():
+                    ext_mc = mc.extent()
+                    src_crs = mc.mapSettings().destinationCrs()
+                    if src_crs.isValid() and src_crs != target_crs:
+                        tr = QgsCoordinateTransform(src_crs, target_crs, QgsProject.instance())
+                        ext_mc = tr.transformBoundingBox(ext_mc)
+                    extent_tujuan = ext_mc
+            except Exception:
+                pass
+
+        if extent_tujuan is None or extent_tujuan.isEmpty():
+            layers_ukur = [l for l in layers_valid if not l.extent().isEmpty()]
+            if layers_ukur:
+                gabungan = QgsRectangle()
+                for lyr in layers_ukur:
+                    try:
+                        ext_lyr = lyr.extent()
+                        if lyr.crs().isValid() and lyr.crs() != target_crs:
+                            tr = QgsCoordinateTransform(lyr.crs(), target_crs, QgsProject.instance())
+                            ext_lyr = tr.transformBoundingBox(ext_lyr)
+                        if gabungan.isEmpty():
+                            gabungan = QgsRectangle(ext_lyr)
+                        else:
+                            gabungan.combineExtentWith(ext_lyr)
+                    except Exception:
+                        continue
+                if not gabungan.isEmpty():
+                    margin_x = max(gabungan.width() * 0.12, 25.0)
+                    margin_y = max(gabungan.height() * 0.12, 25.0)
+                    gabungan.grow(max(margin_x, margin_y))
+                    extent_tujuan = gabungan
+
+        if extent_tujuan is None or extent_tujuan.isEmpty():
+            # Fallback area Balikpapan / Kalimantan Timur saat kanvas QGIS belum memiliki layer
+            try:
+                wgs84 = QgsCoordinateReferenceSystem("EPSG:4326")
+                tr = QgsCoordinateTransform(wgs84, target_crs, QgsProject.instance())
+                extent_tujuan = tr.transformBoundingBox(QgsRectangle(116.80, -1.30, 116.92, -1.20))
+            except Exception:
+                extent_tujuan = QgsRectangle(13002000.0, -145000.0, 13016000.0, -133000.0)
+
+        self._map_canvas.setExtent(extent_tujuan)
+        self._map_canvas.refresh()
+
+        nama_mode = "Satelit" if self._mode_basemap == "y" else "Peta Jalan"
+        self._lbl_info_peta.setText(f"Google Maps ({nama_mode}) + {len(layers_vektor)} layer")
+
+    def sinkronkan_dari_qgis(self):
+        """Menampilkan peta Google Maps beserta seluruh layer aktif yang saat ini terbuka di QGIS."""
+        layers_qgis = self._ambil_layer_aktif_qgis()
+        self._perbarui_kanvas_dengan_layer(layers_qgis)
 
     def set_hasil(self, hasil_pipeline, layer_gardu=None):
-        """Memperbarui data pratinjau setelah pipeline dijalankan."""
+        """Memperbarui kanvas Google Maps dengan layer hasil topologi setelah pipeline dijalankan."""
         self.data_hasil = hasil_pipeline
         self.layer_gardu = layer_gardu
-        self.update()
+        if hasil_pipeline is None or not getattr(hasil_pipeline, "sukses", False):
+            self.sinkronkan_dari_qgis()
+            return
 
-    @staticmethod
-    def _gambar_segitiga_gardu(p: QPainter, pt: QPointF, r: float):
-        """Menggambar simbol Segitiga Kerucut (ujung runcing di atas) untuk Gardu."""
-        poli = QPolygonF([
-            QPointF(pt.x(), pt.y() - r * 1.15),
-            QPointF(pt.x() + r * 1.0, pt.y() + r * 0.85),
-            QPointF(pt.x() - r * 1.0, pt.y() + r * 0.85),
-        ])
-        p.drawPolygon(poli)
-
-    @staticmethod
-    def _ambil_titik_preview(geom):
-        if geom is None or geom.isEmpty():
-            return None
-        try:
-            if geom.type() == QgsWkbTypes.PolygonGeometry:
-                g_pt = geom.pointOnSurface()
-                if g_pt is None or g_pt.isEmpty():
-                    g_pt = geom.centroid()
-                return g_pt.asPoint() if g_pt and not g_pt.isEmpty() else None
-            if geom.isMultipart():
-                pts = geom.asMultiPoint()
-                return pts[0] if pts else None
-            return geom.asPoint()
-        except Exception:
-            return None
-
-    def _gambar_data_nyata(self, p: QPainter, canvas_rect: QRectF, dash_pen: QPen) -> bool:
-        """Menggambar geometri nyata dari hasil pipeline jika tersedia."""
-        hp = self.data_hasil
-        if hp is None or not getattr(hp, "sukses", False):
-            return False
-
-        layers_to_check = [
-            hp.layer_jtr_snapped,
-            hp.layer_sltr_usulan,
-            hp.layer_app_anomali,
-            getattr(hp, "layer_tiang_hasil", None),
-            getattr(hp, "layer_gardu_hasil", None) or self.layer_gardu,
+        kandidat_hasil = [
+            getattr(hasil_pipeline, "layer_gardu_hasil", None) or layer_gardu,
+            getattr(hasil_pipeline, "layer_app_anomali", None),
+            getattr(hasil_pipeline, "layer_tiang_hasil", None),
+            getattr(hasil_pipeline, "layer_sltr_usulan", None),
+            getattr(hasil_pipeline, "layer_jtr_snapped", None),
         ]
-        valid_layers = [l for l in layers_to_check if l is not None and hasattr(l, "extent") and l.featureCount() > 0]
-        if not valid_layers:
-            return False
+        layers_hasil = [l for l in kandidat_hasil if l is not None and l.isValid() and l.featureCount() > 0]
+        if not layers_hasil:
+            self.sinkronkan_dari_qgis()
+            return
 
-        min_x = min(l.extent().xMinimum() for l in valid_layers)
-        max_x = max(l.extent().xMaximum() for l in valid_layers)
-        min_y = min(l.extent().yMinimum() for l in valid_layers)
-        max_y = max(l.extent().yMaximum() for l in valid_layers)
+        target_crs = QgsCoordinateReferenceSystem("EPSG:3857")
+        if self._iface is not None and hasattr(self._iface, "mapCanvas"):
+            try:
+                mc = self._iface.mapCanvas()
+                if mc is not None and mc.mapSettings().destinationCrs().isValid():
+                    target_crs = mc.mapSettings().destinationCrs()
+            except Exception:
+                pass
 
-        span_x = max(max_x - min_x, 1.0)
-        span_y = max(max_y - min_y, 1.0)
-
-        pad = 22.0
-        avail_w = max(canvas_rect.width() - 2 * pad, 10.0)
-        avail_h = max(canvas_rect.height() - 2 * pad, 10.0)
-        scale = min(avail_w / span_x, avail_h / span_y)
-
-        offset_x = canvas_rect.x() + pad + (avail_w - span_x * scale) / 2.0
-        offset_y = canvas_rect.y() + pad + (avail_h - span_y * scale) / 2.0
-
-        def to_screen(x: float, y: float) -> QPointF:
-            sx = offset_x + (x - min_x) * scale
-            sy = offset_y + (max_y - y) * scale
-            return QPointF(sx, sy)
-
-        def _sampel_fitur(lyr, batas: int = 2500):
-            total_f = lyr.featureCount()
-            if total_f <= batas:
-                return lyr.getFeatures()
-            step = max(1, total_f // batas)
-            return (f for idx, f in enumerate(lyr.getFeatures()) if idx % step == 0)
-
-        # 1. Gambar JTR Final (warna tunggal biru sian terang mencolok)
-        if hp.layer_jtr_snapped and hp.layer_jtr_snapped.featureCount() > 0:
-            jtr_pen = QPen(QColor(0, 184, 255), 2.2)
-            p.setPen(jtr_pen)
-            for f in _sampel_fitur(hp.layer_jtr_snapped):
-                geom = f.geometry()
-                if not geom or geom.isEmpty():
+        gabungan = QgsRectangle()
+        for lyr in layers_hasil:
+            try:
+                ext_lyr = lyr.extent()
+                if ext_lyr.isEmpty():
                     continue
-                pts = geom.asPolyline() if not geom.isMultipart() else (geom.asMultiPolyline()[0] if geom.asMultiPolyline() else [])
-                for i in range(len(pts) - 1):
-                    p.drawLine(to_screen(pts[i].x(), pts[i].y()), to_screen(pts[i + 1].x(), pts[i + 1].y()))
-
-        # 2. Gambar SLTR Final (warna tunggal hijau gelap solid)
-        if hp.layer_sltr_usulan and hp.layer_sltr_usulan.featureCount() > 0:
-            sltr_pen = QPen(QColor(20, 83, 45), 1.8)
-            p.setPen(sltr_pen)
-            for f in _sampel_fitur(hp.layer_sltr_usulan):
-                geom = f.geometry()
-                if not geom or geom.isEmpty():
-                    continue
-                pts = geom.asPolyline() if not geom.isMultipart() else (geom.asMultiPolyline()[0] if geom.asMultiPolyline() else [])
-                for i in range(len(pts) - 1):
-                    p.drawLine(to_screen(pts[i].x(), pts[i].y()), to_screen(pts[i + 1].x(), pts[i + 1].y()))
-
-        # 3b. Gambar Titik Tiang TR (Titik hitam sederhana dan ringan)
-        lyr_tiang_p = getattr(hp, "layer_tiang_hasil", None)
-        if lyr_tiang_p and lyr_tiang_p.featureCount() > 0:
-            p.setBrush(QBrush(QColor(17, 24, 39)))
-            p.setPen(get_no_pen())
-            for f in _sampel_fitur(lyr_tiang_p):
-                pt = self._ambil_titik_preview(f.geometry())
-                if pt is None:
-                    continue
-                p.drawEllipse(to_screen(pt.x(), pt.y()), 2.4, 2.4)
-
-        # 4. Gambar Titik APP (ADA = Hijau, TIDAK ADA = Merah)
-        if hp.layer_app_anomali and hp.layer_app_anomali.featureCount() > 0:
-            for f in _sampel_fitur(hp.layer_app_anomali):
-                pt = self._ambil_titik_preview(f.geometry())
-                if pt is None:
-                    continue
-                status = f["STATUS"] if f.fields().indexOf("STATUS") != -1 else "ADA"
-                if status == "TIDAK ADA":
-                    p.setBrush(QBrush(QColor(220, 38, 38)))
-                    p.setPen(QPen(QColor(255, 255, 255), 0.9))
-                    p.drawEllipse(to_screen(pt.x(), pt.y()), 4.5, 4.5)
+                if lyr.crs().isValid() and lyr.crs() != target_crs:
+                    tr = QgsCoordinateTransform(lyr.crs(), target_crs, QgsProject.instance())
+                    ext_lyr = tr.transformBoundingBox(ext_lyr)
+                if gabungan.isEmpty():
+                    gabungan = QgsRectangle(ext_lyr)
                 else:
-                    p.setBrush(QBrush(QColor(22, 163, 74)))
-                    p.setPen(QPen(QColor(255, 255, 255), 0.6))
-                    p.drawEllipse(to_screen(pt.x(), pt.y()), 3.0, 3.0)
+                    gabungan.combineExtentWith(ext_lyr)
+            except Exception:
+                continue
 
-        # 5. Gambar Titik Gardu (Segitiga Kerucut Biru)
-        lyr_gardu_p = getattr(hp, "layer_gardu_hasil", None) or self.layer_gardu
-        if lyr_gardu_p and lyr_gardu_p.featureCount() > 0:
-            p.setBrush(QBrush(QColor(29, 78, 216)))
-            p.setPen(QPen(QColor(15, 23, 42), 1.0))
-            for f in _sampel_fitur(lyr_gardu_p):
-                pt = self._ambil_titik_preview(f.geometry())
-                if pt is None:
-                    continue
-                self._gambar_segitiga_gardu(p, to_screen(pt.x(), pt.y()), 6.5)
+        if not gabungan.isEmpty():
+            gabungan.grow(max(gabungan.width() * 0.12, gabungan.height() * 0.12, 25.0))
 
-        return True
+        self._perbarui_kanvas_dengan_layer(layers_hasil, paksa_extent=gabungan if not gabungan.isEmpty() else None)
 
-    def paintEvent(self, event):
-        p = QPainter(self)
-        p.setRenderHint(get_antialiasing())
-
-        rect = self.rect()
-        w = rect.width()
-        h = rect.height()
-
-        # 1. Latar belakang kanvas pratinjau (hijau lembut GIS)
-        canvas_rect = QRectF(8, 8, w - 16, h - 38)
-        p.setBrush(QBrush(QColor(240, 244, 241)))
-        p.setPen(QPen(QColor(203, 213, 225), 1.2))
-        p.drawRoundedRect(canvas_rect, 4, 4)
-
-        dash_pen = QPen(QColor(154, 52, 18), 1.8)
-        dash_pen.setStyle(get_dash_line())
-
-        if not self._gambar_data_nyata(p, canvas_rect, dash_pen):
-            cx = canvas_rect.x()
-            cy = canvas_rect.y()
-            cw = canvas_rect.width()
-            ch = canvas_rect.height()
-
-            # Skema jaringan geometris proporsional sesuai rancangan UI
-            g1 = (cx + cw * 0.08, cy + ch * 0.22)
-            g2 = (cx + cw * 0.21, cy + ch * 0.50)
-            g3 = (cx + cw * 0.42, cy + ch * 0.90)
-            g4 = (cx + cw * 0.69, cy + ch * 0.24)
-
-            # Segmen JTR (Biru Sian Elektrik terang mencolok)
-            jtr_pen = QPen(QColor(0, 184, 255), 2.1)
-            p.setPen(jtr_pen)
-
-            p.drawLine(QPointF(*g1), QPointF(cx + cw * 0.29, cy + ch * 0.23))
-            p.drawLine(QPointF(cx + cw * 0.29, cy + ch * 0.23), QPointF(cx + cw * 0.33, cy + ch * 0.24))
-            p.drawLine(QPointF(*g2), QPointF(*g3))
-            p.drawLine(QPointF(cx + cw * 0.10, cy + ch * 0.36), QPointF(*g3))
-            p.drawLine(QPointF(cx + cw * 0.25, cy + ch * 0.48), QPointF(*g3))
-            p.drawLine(QPointF(cx + cw * 0.33, cy + ch * 0.77), QPointF(*g3))
-            p.drawLine(QPointF(cx + cw * 0.47, cy + ch * 0.59), QPointF(*g3))
-            p.drawLine(QPointF(*g3), QPointF(cx + cw * 0.63, cy + ch * 0.65))
-            p.drawLine(QPointF(cx + cw * 0.63, cy + ch * 0.65), QPointF(*g4))
-            p.drawLine(QPointF(cx + cw * 0.66, cy + ch * 0.73), QPointF(*g4))
-
-            # Garis JTR tambahan
-            p.drawLine(QPointF(cx + cw * 0.09, cy + ch * 0.63), QPointF(*g3))
-            p.drawLine(QPointF(cx + cw * 0.09, cy + ch * 0.81), QPointF(*g3))
-
-            # SLTR Final (Garis hijau hutan gelap solid menyatu 1 layer)
-            sltr_final_pen = QPen(QColor(20, 83, 45), 1.75)
-            p.setPen(sltr_final_pen)
-            p.drawLine(QPointF(cx + cw * 0.29, cy + ch * 0.23), QPointF(cx + cw * 0.29, cy + ch * 0.21))
-            p.drawLine(QPointF(cx + cw * 0.33, cy + ch * 0.24), QPointF(cx + cw * 0.41, cy + ch * 0.16))
-            p.drawLine(QPointF(cx + cw * 0.47, cy + ch * 0.59), QPointF(cx + cw * 0.53, cy + ch * 0.48))
-            p.drawLine(QPointF(cx + cw * 0.63, cy + ch * 0.65), QPointF(cx + cw * 0.63, cy + ch * 0.74))
-            p.drawLine(QPointF(cx + cw * 0.10, cy + ch * 0.63), QPointF(cx + cw * 0.24, cy + ch * 0.58))
-            p.drawLine(QPointF(cx + cw * 0.25, cy + ch * 0.48), QPointF(cx + cw * 0.41, cy + ch * 0.42))
-            p.drawLine(QPointF(cx + cw * 0.20, cy + ch * 0.59), QPointF(cx + cw * 0.52, cy + ch * 0.51))
-            p.drawLine(QPointF(cx + cw * 0.63, cy + ch * 0.65), QPointF(cx + cw * 0.47, cy + ch * 0.73))
-            p.drawLine(QPointF(cx + cw * 0.71, cy + ch * 0.76), QPointF(cx + cw * 0.56, cy + ch * 0.35))
-            p.drawLine(QPointF(cx + cw * 0.72, cy + ch * 0.82), QPointF(*g4))
-
-            # Titik Tiang TR (Titik hitam sederhana dan ringan)
-            p.setBrush(QBrush(QColor(17, 24, 39)))
-            p.setPen(get_no_pen())
-            for pt in [
-                (cx + cw * 0.29, cy + ch * 0.23),
-                (cx + cw * 0.33, cy + ch * 0.24),
-                (cx + cw * 0.25, cy + ch * 0.48),
-                (cx + cw * 0.47, cy + ch * 0.59),
-                (cx + cw * 0.63, cy + ch * 0.65),
-                (cx + cw * 0.66, cy + ch * 0.73),
-            ]:
-                p.drawEllipse(QPointF(*pt), 2.8, 2.8)
-
-            # Titik APP Tersambung SLTR Final (Semua Hijau)
-            p.setBrush(QBrush(QColor(22, 163, 74)))
-            p.setPen(QPen(QColor(255, 255, 255), 0.8))
-            for pt in [
-                (cx + cw * 0.10, cy + ch * 0.36),
-                (cx + cw * 0.29, cy + ch * 0.21),
-                (cx + cw * 0.41, cy + ch * 0.16),
-                (cx + cw * 0.53, cy + ch * 0.48),
-                (cx + cw * 0.21, cy + ch * 0.59),
-                (cx + cw * 0.33, cy + ch * 0.77),
-                (cx + cw * 0.09, cy + ch * 0.81),
-                (cx + cw * 0.63, cy + ch * 0.74),
-                (cx + cw * 0.66, cy + ch * 0.82),
-                (cx + cw * 0.10, cy + ch * 0.63),
-                (cx + cw * 0.72, cy + ch * 0.82),
-            ]:
-                p.drawEllipse(QPointF(*pt), 4.0, 4.0)
-
-            # Titik Gardu Distribusi (Segitiga Kerucut Biru)
-            p.setBrush(QBrush(QColor(29, 78, 216)))
-            p.setPen(QPen(QColor(15, 23, 42), 1.0))
-            for pt in [g1, g2, g3, g4]:
-                self._gambar_segitiga_gardu(p, QPointF(*pt), 6.5)
-
-        # 2. Legenda di bagian bawah kanvas
-        leg_y = h - 16
-        font_leg = QFont("Segoe UI", 9)
-        p.setFont(font_leg)
-
-        # Gardu (Segitiga Kerucut Biru)
-        p.setBrush(QBrush(QColor(29, 78, 216)))
-        p.setPen(get_no_pen())
-        self._gambar_segitiga_gardu(p, QPointF(16, leg_y - 4), 4.8)
-        p.setPen(QPen(QColor(51, 65, 85)))
-        p.drawText(26, leg_y, "Gardu")
-
-        # Tiang TR (Titik Hitam)
-        p.setBrush(QBrush(QColor(17, 24, 39)))
-        p.setPen(get_no_pen())
-        p.drawEllipse(QPointF(78, leg_y - 4), 3.0, 3.0)
-        p.setPen(QPen(QColor(51, 65, 85)))
-        p.drawText(86, leg_y, "Tiang")
-
-        # APP Tersambung (Hijau)
-        p.setBrush(QBrush(QColor(22, 163, 74)))
-        p.setPen(get_no_pen())
-        p.drawEllipse(QPointF(132, leg_y - 4), 4.0, 4.0)
-        p.setPen(QPen(QColor(51, 65, 85)))
-        p.drawText(142, leg_y, "APP (Tersambung SLTR)")
-
-        # JTR Final
-        jtr_leg_pen = QPen(QColor(0, 184, 255), 2.2)
-        p.setPen(jtr_leg_pen)
-        p.drawLine(QPointF(295, leg_y - 4), QPointF(313, leg_y - 4))
-        p.setPen(QPen(QColor(51, 65, 85)))
-        p.drawText(319, leg_y, "JTR Final")
-
-        # SLTR Final
-        sltr_leg_pen = QPen(QColor(20, 83, 45), 2.0)
-        p.setPen(sltr_leg_pen)
-        p.drawLine(QPointF(388, leg_y - 4), QPointF(406, leg_y - 4))
-        p.setPen(QPen(QColor(51, 65, 85)))
-        p.drawText(412, leg_y, "SLTR Final")
+    def bersihkan(self):
+        """Menghentikan rendering kanvas agar aman saat dialog ditutup."""
+        if self._map_canvas is not None:
+            try:
+                self._map_canvas.stopRendering()
+                self._map_canvas.setLayers([])
+            except Exception:
+                pass
+        self._basemap_layer = None
 
 
 class GeoConnectAIDialog(QDialog):
@@ -736,7 +704,7 @@ class GeoConnectAIDialog(QDialog):
         vbox_preview = QVBoxLayout(gb_preview)
         vbox_preview.setContentsMargins(6, 6, 6, 6)
 
-        self.kanvas_preview = PratinjauKanvasWidget(gb_preview)
+        self.kanvas_preview = PratinjauKanvasWidget(gb_preview, iface=self.iface)
         vbox_preview.addWidget(self.kanvas_preview)
         right_layout.addWidget(gb_preview, 5)
 
@@ -2122,3 +2090,8 @@ class GeoConnectAIDialog(QDialog):
             self.btn_batal.setEnabled(False)
         else:
             self.close()
+
+    def closeEvent(self, event):
+        if hasattr(self, "kanvas_preview") and self.kanvas_preview is not None:
+            self.kanvas_preview.bersihkan()
+        super().closeEvent(event)
