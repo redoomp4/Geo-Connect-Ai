@@ -174,7 +174,7 @@ class PratinjauKanvasWidget(QWidget):
         self._basemap_layer = None
         self._paksa_basemap_google = False
 
-        self.setMinimumHeight(250)
+        self.setMinimumHeight(180)
         root_lay = QVBoxLayout(self)
         root_lay.setContentsMargins(0, 0, 0, 0)
         root_lay.setSpacing(6)
@@ -204,7 +204,7 @@ class PratinjauKanvasWidget(QWidget):
             self._map_canvas = QgsMapCanvas(self)
             self._map_canvas.setCanvasColor(QColor("#F7F6F6"))
             self._map_canvas.enableAntiAliasing(True)
-            self._map_canvas.setMinimumHeight(210)
+            self._map_canvas.setMinimumHeight(150)
             root_lay.addWidget(self._map_canvas, 1)
             self.sinkronkan_dari_qgis()
         else:
@@ -429,8 +429,26 @@ class GeoConnectAIDialog(QDialog):
         self.last_source_dir: Optional[str] = None
 
         self.setWindowTitle("GeoConnect-AI — Otomatisasi Topologi Jaringan APP-SLTR-JTR-Gardu")
-        self.resize(1120, 860)
-        self.setMinimumSize(940, 720)
+
+        # Sesuaikan ukuran awal dialog agar muat penuh pada layar laptop + scaling DPI Windows
+        avail = None
+        try:
+            app = QApplication.instance()
+            scr = self.screen() if hasattr(self, "screen") and self.screen() else (app.primaryScreen() if app else None)
+            if scr is not None:
+                avail = scr.availableGeometry()
+        except Exception:
+            avail = None
+
+        target_w = min(980, int(avail.width() * 0.90)) if avail is not None else 940
+        target_h = min(660, int(avail.height() * 0.88)) if avail is not None else 640
+        self.setMinimumSize(min(740, target_w), min(500, target_h))
+        self.resize(max(target_w, 740), max(target_h, 500))
+        if avail is not None:
+            self.move(
+                avail.x() + max(0, (avail.width() - self.width()) // 2),
+                avail.y() + max(0, (avail.height() - self.height()) // 2),
+            )
         self.setStyleSheet(
             "QGroupBox { font-weight: bold; font-size: 11px; margin-top: 5px; padding-top: 6px; } "
             "QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 4px; } "
@@ -452,8 +470,8 @@ class GeoConnectAIDialog(QDialog):
         outer_layout.addWidget(self._content_container)
 
         main_layout = QVBoxLayout(self._content_container)
-        main_layout.setContentsMargins(12, 8, 12, 10)
-        main_layout.setSpacing(6)
+        main_layout.setContentsMargins(10, 6, 10, 8)
+        main_layout.setSpacing(4)
 
         header_widget = QWidget(self._content_container)
         header_layout = QHBoxLayout(header_widget)
@@ -496,7 +514,7 @@ class GeoConnectAIDialog(QDialog):
         scroll_left.setWidgetResizable(True)
         no_frame = getattr(getattr(QFrame, "Shape", None), "NoFrame", getattr(QFrame, "NoFrame", 0))
         scroll_left.setFrameShape(no_frame)
-        scroll_left.setMinimumWidth(350)
+        scroll_left.setMinimumWidth(310)
 
         left_widget = QWidget(scroll_left)
         left_layout = QVBoxLayout(left_widget)
@@ -714,6 +732,7 @@ class GeoConnectAIDialog(QDialog):
 
         self.txt_log = QPlainTextEdit(gb_log)
         self.txt_log.setReadOnly(True)
+        self.txt_log.setMinimumHeight(110)
         self.txt_log.setStyleSheet(
             "background-color: #111827; color: #F3F4F6; "
             "font-family: Consolas, 'Courier New', monospace; "
@@ -742,9 +761,9 @@ class GeoConnectAIDialog(QDialog):
         splitter.setStretchFactor(1, 6)
         main_layout.addWidget(splitter, 1)
 
-        bottom_widget = QWidget(self)
+        bottom_widget = QWidget(self._content_container)
         bottom_layout = QHBoxLayout(bottom_widget)
-        bottom_layout.setContentsMargins(0, 8, 0, 2)
+        bottom_layout.setContentsMargins(0, 4, 0, 0)
 
         self.lbl_status = QLabel("Status: Siap. Pilih layer dan klik Jalankan Proses.", bottom_widget)
         self.lbl_status.setStyleSheet("font-weight: 500; color: #059669; font-size: 11px;")
