@@ -262,29 +262,117 @@ export default function HomePage() {
             <div className="steps-grid">
               <Reveal className="reveal-fill">
                 <div className="step-card">
-                  <span className="step-num">01</span>
-                  <h3>Siapkan QGIS &amp; Unduh Plugin</h3>
-                  <p>
-                    Pastikan QGIS 3.28 hingga QGIS 4 sudah terpasang, lalu unduh paket plugin <code>geoconnect_ai.zip</code> tanpa mengekstraknya.
-                  </p>
+                  <div className="step-top">
+                    <div className="step-head">
+                      <span className="step-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                          <path
+                            d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"
+                            stroke="#201f20"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                          <path
+                            d="M12 4v11m0 0-4-4m4 4 4-4"
+                            stroke="#2e5bff"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </span>
+                      <span className="step-num">01</span>
+                    </div>
+                    <h3>Siapkan QGIS &amp; Unduh Plugin</h3>
+                    <p>
+                      Pastikan QGIS 3.28 hingga QGIS 4 sudah terpasang, lalu unduh paket plugin <code>geoconnect_ai.zip</code> tanpa mengekstraknya.
+                    </p>
+                  </div>
+                  <div className="step-meta">
+                    <span className="step-tag">ZIP</span>
+                    <span className="step-meta-code">geoconnect_ai.zip</span>
+                    <span className="step-meta-note">~143 KB</span>
+                  </div>
                 </div>
               </Reveal>
               <Reveal delayMs={70} className="reveal-fill">
                 <div className="step-card">
-                  <span className="step-num">02</span>
-                  <h3>Install dari Menu QGIS</h3>
-                  <p>
-                    Buka <strong>Plugins &gt; Manage and Install Plugins &gt; Install from ZIP</strong> lalu pilih berkas yang baru diunduh.
-                  </p>
+                  <div className="step-top">
+                    <div className="step-head">
+                      <span className="step-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                          <rect
+                            x="3"
+                            y="4"
+                            width="18"
+                            height="16"
+                            rx="3"
+                            stroke="#201f20"
+                            strokeWidth="2"
+                          />
+                          <path
+                            d="M3 9h18"
+                            stroke="#201f20"
+                            strokeWidth="2"
+                          />
+                          <path
+                            d="M12 12v5m0 0-2.5-2.5M12 17l2.5-2.5"
+                            stroke="#2e5bff"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </span>
+                      <span className="step-num">02</span>
+                    </div>
+                    <h3>Install dari Menu QGIS</h3>
+                    <p>
+                      Buka <strong>Plugins &gt; Manage and Install Plugins &gt; Install from ZIP</strong> lalu pilih berkas yang baru diunduh.
+                    </p>
+                  </div>
+                  <div className="step-meta">
+                    <span>Plugins</span>
+                    <span className="step-meta-sep">&gt;</span>
+                    <span>Manage &amp; Install</span>
+                    <span className="step-meta-sep">&gt;</span>
+                    <strong className="step-meta-accent">Install from ZIP</strong>
+                  </div>
                 </div>
               </Reveal>
               <Reveal delayMs={140} className="reveal-fill">
                 <div className="step-card">
-                  <span className="step-num">03</span>
-                  <h3>Pilih Layer &amp; Jalankan</h3>
-                  <p>
-                    Buka ikon GeoConnect-AI di toolbar, ketik kode gardu atau pilih layer aktif, lalu klik <strong>Jalankan Proses</strong>.
-                  </p>
+                  <div className="step-top">
+                    <div className="step-head">
+                      <span className="step-icon" aria-hidden="true">
+                        <img
+                          src="/assets/icon.png"
+                          alt=""
+                          width={26}
+                          height={26}
+                        />
+                      </span>
+                      <span className="step-num">03</span>
+                    </div>
+                    <h3>Pilih Layer &amp; Jalankan</h3>
+                    <p>
+                      Buka ikon GeoConnect-AI di toolbar, ketik kode gardu atau pilih layer aktif, lalu klik <strong>Jalankan Proses</strong>.
+                    </p>
+                  </div>
+                  <div className="step-meta">
+                    <span className="step-meta-brand">
+                      <img
+                        src="/assets/icon.png"
+                        alt=""
+                        width={16}
+                        height={16}
+                        aria-hidden="true"
+                      />
+                      GeoConnect-AI
+                    </span>
+                    <span className="step-run-chip">Jalankan Proses</span>
+                  </div>
                 </div>
               </Reveal>
             </div>
