@@ -3,6 +3,21 @@ import { Reveal } from "@/components/Reveal";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
+// Tempel link YouTube tutorial Anda di sini (mendukung youtu.be/... atau youtube.com/watch?v=...)
+// Bisa juga diisi lewat environment variable NEXT_PUBLIC_TUTORIAL_YOUTUBE_URL di Vercel.
+const TUTORIAL_YOUTUBE_URL =
+  process.env.NEXT_PUBLIC_TUTORIAL_YOUTUBE_URL ?? "";
+
+function extractYouTubeId(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  const match = trimmed.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  );
+  return match ? match[1] : null;
+}
+
 const FAQ_ITEMS = [
   {
     q: "Apakah perlu mengunduh ulang aplikasi QGIS untuk memakai plugin ini?",
@@ -27,6 +42,11 @@ const FAQ_ITEMS = [
 ];
 
 export default function HomePage() {
+  const youtubeId = extractYouTubeId(TUTORIAL_YOUTUBE_URL);
+  const tutorialWatchUrl = youtubeId
+    ? `https://www.youtube.com/watch?v=${youtubeId}`
+    : "https://www.youtube.com/";
+
   return (
     <>
       <SiteHeader />
@@ -52,29 +72,28 @@ export default function HomePage() {
 
               <dl className="fact-strip">
                 <div className="fact-item">
-                  <dt>Pemasangan Praktis</dt>
-                  <dd>Pasang plugin di QGIS (~143 KB)</dd>
+                  <dt>~143 KB</dt>
+                  <dd>Plugin ringan QGIS</dd>
                 </div>
                 <div className="fact-item">
-                  <dt>Data Tetap Aman</dt>
-                  <dd>File asli tidak berubah</dd>
+                  <dt>Non-destruktif</dt>
+                  <dd>File sumber utuh</dd>
                 </div>
                 <div className="fact-item">
-                  <dt>Langsung Dicoba</dt>
-                  <dd>Gratis 5x proses tiap hari</dd>
+                  <dt>5x / hari</dt>
+                  <dd>Gratis tanpa akun</dd>
                 </div>
               </dl>
             </div>
 
-            <div className="media-frame hero-enter">
-              <img
-                src="/assets/geoconnect-ai-ui-mockup.png?v=3"
-                alt="Tampilan dialog GeoConnect-AI di QGIS bersama peta Google Maps dan log proses"
-                width={1453}
-                height={973}
-              />
-              <div className="media-caption">
-                Pilih layer gardu hingga APP di sebelah kiri, pantau peta jaringan di kanan, lalu ekspor hasil bersihnya ke GeoPackage atau Excel.
+            <div className="hero-stage hero-enter">
+              <div className="hero-window">
+                <img
+                  src="/assets/geoconnect-ai-ui-mockup.png?v=3"
+                  alt="Tampilan dialog GeoConnect-AI di QGIS bersama peta Google Maps dan log proses"
+                  width={1453}
+                  height={973}
+                />
               </div>
             </div>
           </div>
@@ -262,8 +281,74 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 5. Pertanyaan Umum (FAQ) */}
-        <section id="faq" className="band">
+        {/* 5. Video Tutorial Pemakaian di QGIS */}
+        <section id="tutorial" className="band">
+          <div className="container">
+            <Reveal>
+              <div className="tutorial-grid">
+                <div className="tutorial-copy">
+                  <h2>Tutorial Pemakaian Langsung di QGIS</h2>
+                  <p className="tutorial-desc">
+                    Tonton panduan langkah demi langkah mulai dari memasang plugin, memilih layer gardu, hingga mengekspor hasil peta jaringan yang sudah rapi.
+                  </p>
+                  <a
+                    className="btn-primary"
+                    href={tutorialWatchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Tonton di YouTube
+                  </a>
+                </div>
+
+                <div className="video-frame">
+                  {youtubeId ? (
+                    <iframe
+                      className="video-iframe"
+                      src={`https://www.youtube-nocookie.com/embed/${youtubeId}?rel=0`}
+                      title="Tutorial Pemakaian GeoConnect-AI di QGIS"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allowFullScreen
+                      loading="lazy"
+                    />
+                  ) : (
+                    <a
+                      className="video-placeholder"
+                      href={tutorialWatchUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Buka tutorial GeoConnect-AI di YouTube"
+                    >
+                      <img
+                        src="/assets/geoconnect-ai-ui-mockup.png?v=3"
+                        alt="Pratinjau video tutorial GeoConnect-AI di QGIS"
+                        width={1453}
+                        height={973}
+                      />
+                      <span className="video-placeholder-top">
+                        Tutorial GeoConnect-AI di QGIS
+                      </span>
+                      <span className="video-play-btn" aria-hidden="true">
+                        <svg width="68" height="48" viewBox="0 0 68 48">
+                          <path
+                            d="M66.52 7.74c-.78-2.93-2.49-5.41-5.42-6.19C55.79.13 34 0 34 0S12.21.13 6.9 1.55C3.97 2.33 2.27 4.81 1.48 7.74.06 13.05 0 24 0 24s.06 10.95 1.48 16.26c.78 2.93 2.49 5.41 5.42 6.19C12.21 47.87 34 48 34 48s21.79-.13 27.1-1.55c2.93-.78 4.64-3.26 5.42-6.19C67.94 34.95 68 24 68 24s-.06-10.95-1.48-16.26z"
+                            fill="#ff0000"
+                          />
+                          <path d="M45 24 27 14v20" fill="#ffffff" />
+                        </svg>
+                      </span>
+                      <span className="video-yt-badge">Tonton di YouTube</span>
+                    </a>
+                  )}
+                </div>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* 6. Pertanyaan Umum (FAQ) */}
+        <section id="faq" className="band band-surface">
           <div className="container">
             <Reveal>
               <div className="section-head">
