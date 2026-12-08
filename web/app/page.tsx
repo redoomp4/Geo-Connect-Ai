@@ -21,7 +21,7 @@ function extractYouTubeId(input: string): string | null {
 const FAQ_ITEMS = [
   {
     q: "Apakah perlu mengunduh ulang aplikasi QGIS untuk memakai plugin ini?",
-    a: "Jika di komputer sudah terpasang QGIS 3.28 hingga QGIS 4, tidak perlu install ulang. Jika belum memiliki QGIS sama sekali, unduh terlebih dahulu dari situs resmi qgis.org/download, lalu pasang geoconnect_ai.zip (~143 KB) lewat Plugins > Manage and Install Plugins > Install from ZIP.",
+    a: "Jika di komputer sudah terpasang QGIS 3.28 hingga QGIS 4, tidak perlu install ulang. Jika belum memiliki QGIS sama sekali, unduh terlebih dahulu dari situs resmi QGIS, lalu pasang geoconnect_ai.zip (~143 KB) lewat Plugins > Manage and Install Plugins > Install from ZIP.",
   },
   {
     q: "Bagaimana aturan pemakaian gratis 5x per hari dan apa bedanya dengan Pro?",
@@ -36,8 +36,8 @@ const FAQ_ITEMS = [
     a: "Tidak. Seluruh proses GeoConnect-AI membaca layer input secara aman dan menyimpan hasilnya sebagai layer baru atau berkas GeoPackage terpisah tanpa menimpa file asli.",
   },
   {
-    q: "Apakah simulasi pembayaran Midtrans Sandbox memakai uang sungguhan?",
-    a: "Tidak. Mode Sandbox Midtrans hanya digunakan untuk simulasi dan demonstrasi menggunakan Virtual Account atau QRIS uji coba, sehingga tidak ada dana sungguhan yang terpotong.",
+    q: "Format data apa saja yang didukung untuk input dan ekspor hasil?",
+    a: "GeoConnect-AI mendukung layer aktif QGIS, folder Shapefile (.shp), GeoPackage (.gpkg), File Geodatabase (.gdb), hingga data titik dari Excel atau CSV. Hasil perbaikan topologi dapat diekspor ke GeoPackage, Shapefile, GeoJSON, dan ringkasan laporan Excel.",
   },
 ];
 
