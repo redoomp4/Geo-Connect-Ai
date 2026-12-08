@@ -242,10 +242,20 @@ export default function HomePage() {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    situs resmi QGIS (qgis.org/download)
+                    situs resmi QGIS
                   </a>
                   . Jika sudah terpasang, lanjutkan pemasangan plugin di bawah ini.
                 </p>
+                <div className="section-actions">
+                  <a
+                    className="btn-secondary"
+                    href="https://qgis.org/download/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Unduh QGIS di Situs Resmi
+                  </a>
+                </div>
               </div>
             </Reveal>
 

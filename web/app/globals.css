@@ -412,6 +412,13 @@ h2 {
   color: var(--text-secondary);
 }
 
+.section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
 /* Baris Bukti Peta Asli (Bergantian Teks/Gambar di Desktop) */
 .showcase-list {
   display: flex;
