@@ -1,9 +1,3 @@
-"""Modul utama integrasi QGIS untuk GeoConnect-AI.
-
-Mengelola siklus hidup plugin (initGui, unload, run), registrasi menu,
-serta pembukaan dialog antarmuka utama.
-"""
-
 import importlib
 import os
 import sys
@@ -36,14 +30,8 @@ _URUTAN_RELOAD_MODUL = (
 
 
 class GeoConnectAI:
-    """Kelas utama plugin GeoConnect-AI untuk QGIS."""
 
     def __init__(self, iface):
-        """Konstruktor plugin GeoConnect-AI.
-
-        Args:
-            iface (QgisInterface): Antarmuka QGIS.
-        """
         self.iface = iface
         self.plugin_dir = os.path.dirname(__file__)
         self.action = None
@@ -51,11 +39,9 @@ class GeoConnectAI:
         self.dialog = None
 
     def tr(self, message):
-        """Fungsi helper terjemahan i18n."""
         return QCoreApplication.translate("GeoConnectAI", message)
 
     def initGui(self):
-        """Membuat action, ikon toolbar, dan entri menu pada QGIS."""
         icon_path = os.path.join(self.plugin_dir, "icon.png")
         icon = QIcon(icon_path) if os.path.exists(icon_path) else QIcon()
 
@@ -65,12 +51,10 @@ class GeoConnectAI:
         )
         self.action.triggered.connect(self.run)
 
-        # Tambahkan ke toolbar dan menu Plugins
         self.iface.addToolBarIcon(self.action)
         self.iface.addPluginToMenu(self.menu_name, self.action)
 
     def unload(self):
-        """Membersihkan action, toolbar, dan menu saat plugin dinonaktifkan."""
         if self.action:
             self.iface.removePluginMenu(self.menu_name, self.action)
             self.iface.removeToolBarIcon(self.action)
@@ -82,7 +66,6 @@ class GeoConnectAI:
             self.dialog = None
 
     def run(self):
-        """Membuka atau mengaktifkan dialog utama GeoConnect-AI dengan muat ulang aman."""
         if self.dialog is not None and getattr(self.dialog, "is_running", False):
             self.dialog.show()
             self.dialog.raise_()

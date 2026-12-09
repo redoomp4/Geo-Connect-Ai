@@ -1,9 +1,3 @@
-"""Pengujian integrasi & validasi topologi SLTR Berantai (degree <= 2 per APP).
-
-Dijalankan melalui:
-  tools\\run_qgis.bat -m unittest tests/test_sltr_berantai.py
-"""
-
 import os
 import shutil
 import tempfile
@@ -47,7 +41,6 @@ if app is None:
 
 
 class TestSLTRBerantai(unittest.TestCase):
-    """Pengujian topologi SLTR berantai pada dataset nyata SBJ0045."""
 
     @classmethod
     def setUpClass(cls):
@@ -58,7 +51,6 @@ class TestSLTRBerantai(unittest.TestCase):
         cls.lyr_tiang = QgsVectorLayer(os.path.join(cls.sbj_dir, "SBJ0045_TIANG.gpkg"), "TIANG", "ogr")
         cls._sbj_tersedia = bool(cls.lyr_gardu.isValid() and cls.lyr_jtr.isValid() and cls.lyr_app.isValid())
 
-        # Siapkan CRS kerja (meter) dan transformasi fitur seperti di pipeline asli
         cls.crs_kerja = tentukan_crs_kerja(cls.lyr_jtr, cls.lyr_gardu, cls.lyr_app) if cls._sbj_tersedia else QgsCoordinateReferenceSystem("EPSG:32750")
 
         def _salin_ke_crs(lyr, jenis):
@@ -77,7 +69,7 @@ class TestSLTRBerantai(unittest.TestCase):
         cls.gardu_list = _salin_ke_crs(cls.lyr_gardu, "GARDU")
         cls.jtr_list = _salin_ke_crs(cls.lyr_jtr, "JTR")
         cls.app_list = _salin_ke_crs(cls.lyr_app, "APP")
-        cls.tiang_list = _salin_ke_crs(cls.lyr_tiang, "GARDU")  # titik
+        cls.tiang_list = _salin_ke_crs(cls.lyr_tiang, "GARDU")
 
         snap_res = auto_snap_jtr_ke_gardu(cls.jtr_list, cls.gardu_list, toleransi_m=10.0)
         jtr_snapped = snap_res.fitur_hasil if snap_res.fitur_hasil else cls.jtr_list
@@ -94,14 +86,12 @@ class TestSLTRBerantai(unittest.TestCase):
             self.skipTest("Berkas dataset lokal SBJ0045/*.gpkg tidak tersedia.")
 
     def _verifikasi_aturan_dosen(self, hasil):
-        """Memastikan setiap APP maksimal 2 garis (1 input, maks 1 output)."""
         for aid, deg in hasil.degree_app.items():
             self.assertLessEqual(deg["in"], 1, f"APP {aid} punya >1 input: {deg}")
             self.assertLessEqual(deg["out"], 1, f"APP {aid} punya >1 output: {deg}")
             self.assertLessEqual(deg["total"], 2, f"APP {aid} punya >2 garis: {deg}")
 
     def test_mode_spasial_murni_sbj0045(self):
-        """Tanpa atribut deret sekalipun, SLTR berantai harus rapi dan degree <= 2."""
         self._require_sbj0045()
         hasil = buat_sltr_berantai(
             daftar_app=self.app_list,
@@ -117,7 +107,6 @@ class TestSLTRBerantai(unittest.TestCase):
         self.assertIsNotNone(hasil.layer_hasil)
         self.assertGreater(hasil.jumlah_segmen, 0)
         self._verifikasi_aturan_dosen(hasil)
-        # Jauh lebih banyak APP tersambung dibanding metode lama (yang hanya 130/189)
         self.assertGreater(hasil.jumlah_app_tersambung, 150)
         print(
             f"\n[Spasial Murni SBJ0045] Tersambung: {hasil.jumlah_app_tersambung}/189, "
@@ -126,7 +115,6 @@ class TestSLTRBerantai(unittest.TestCase):
         )
 
     def test_mode_hybrid_atribut_dan_spasial_sbj0045(self):
-        """Mode hybrid memakai atribut TIANG_TR & DERET_PELANGGAN lalu spasial untuk sisa."""
         self._require_sbj0045()
         hasil = buat_sltr_berantai(
             daftar_app=self.app_list,
@@ -149,20 +137,17 @@ class TestSLTRBerantai(unittest.TestCase):
         )
 
     def test_kasus_kosong_tidak_error(self):
-        """Input kosong harus mengembalikan hasil kosong tanpa crash."""
         hasil = buat_sltr_berantai([], [], crs=self.crs_kerja)
         self.assertEqual(hasil.jumlah_segmen, 0)
         self.assertEqual(hasil.jumlah_app_tersambung, 0)
 
     def test_parameter_kalibrasi_valid(self):
-        """Parameter kalibrasi harus bisa dimuat dan bernilai positif."""
         params = muat_parameter_terkalibrasi()
         self.assertGreater(params["maks_jarak_sumber_m"], 0)
         self.assertGreater(params["maks_jarak_antar_app_m"], 0)
         self.assertEqual(params["maks_degree_app"], 2)
 
     def test_default_kalibrasi_gdb_sbj0045(self):
-        """Uji coba memakai parameter hasil kalibrasi MyProject1.gdb tanpa override."""
         self._require_sbj0045()
         hasil = buat_sltr_berantai(
             daftar_app=self.app_list,
@@ -181,7 +166,6 @@ class TestSLTRBerantai(unittest.TestCase):
         )
 
     def test_pipeline_end_to_end_sltr_berantai_sbj0045(self):
-        """Uji pipeline penuh dengan opsi sltr_berantai=True dan tanpa layer_sltr."""
         self._require_sbj0045()
         cfg = PipelineConfig(
             layer_gardu=self.lyr_gardu,
@@ -202,7 +186,6 @@ class TestSLTRBerantai(unittest.TestCase):
         self.assertTrue(hasil.sukses, f"Pipeline gagal: {hasil.pesan_error}")
         self.assertIsNotNone(hasil.layer_sltr_usulan)
         self.assertGreater(hasil.layer_sltr_usulan.featureCount(), 150)
-        # Verifikasi bahwa setiap fitur di layer hasil berstatus USULAN dan punya panjang > 0
         for f in hasil.layer_sltr_usulan.getFeatures():
             self.assertEqual(f["STATUS"], "USULAN")
             self.assertGreater(f.geometry().length(), 0.0)
@@ -212,7 +195,6 @@ class TestSLTRBerantai(unittest.TestCase):
         )
 
     def test_ui_checkbox_sltr_berantai(self):
-        """Pastikan checkbox SLTR Berantai di dialog UI aktif, tersimpan, dan bebas bug."""
         dlg = GeoConnectAIDialog()
         self.assertTrue(hasattr(dlg, "chk_sltr_berantai"))
         dlg.chk_sltr_berantai.setChecked(False)
@@ -220,13 +202,11 @@ class TestSLTRBerantai(unittest.TestCase):
         dlg.chk_sltr_berantai.setChecked(True)
         dlg._muat_pengaturan()
         self.assertFalse(dlg.chk_sltr_berantai.isChecked())
-        # Kembalikan ke True sesuai default baru agar checkbox tetap aktif di QGIS user
         dlg.chk_sltr_berantai.setChecked(True)
         dlg._simpan_pengaturan()
         dlg.close()
 
     def test_validasi_ground_truth_dan_cakupan_penuh_sbj0045(self):
-        """Tuning multi-pass P95->P99 harus menjangkau >= 185/189 APP di SBJ0045 dengan degree <= 2."""
         self._require_sbj0045()
         hasil = buat_sltr_berantai(
             daftar_app=self.app_list,
@@ -245,7 +225,6 @@ class TestSLTRBerantai(unittest.TestCase):
         )
 
     def test_skema_kolom_berbeda_otomatis_terdeteksi(self):
-        """Plugin harus otomatis mengenali nama kolom berbeda dari data ULP/PLN lain."""
         pemetaan = deteksi_kolom_pln(["NO_PEL", "KODE_TIANG", "URUT_SR", "LINE_JURUSAN", "NAMA_GARDU"])
         self.assertEqual(pemetaan["id_app"], "NO_PEL")
         self.assertEqual(pemetaan["tiang_tr"], "KODE_TIANG")
@@ -253,7 +232,6 @@ class TestSLTRBerantai(unittest.TestCase):
         self.assertEqual(pemetaan["jurusan"], "LINE_JURUSAN")
         self.assertEqual(pemetaan["gardu"], "NAMA_GARDU")
 
-        # Bangun fitur JTR, Tiang, dan APP dengan skema kolom kustom
         f_jtr = QgsFeature()
         f_jtr.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(0.0, 0.0), QgsPointXY(100.0, 0.0)]))
 
@@ -269,7 +247,6 @@ class TestSLTRBerantai(unittest.TestCase):
         fields_a.append(QgsField("URUT_SR", QVariant.Int))
         fields_a.append(QgsField("LINE_JURUSAN", QVariant.String))
 
-        # Sengaja gunakan urutan deret bolong (1, 3, 5)
         app_kustom = []
         for idx_a, (no_pel, y, urut) in enumerate([("P1", 15.0, 1), ("P2", 30.0, 3), ("P3", 45.0, 5)], start=1):
             fa = QgsFeature(fields_a, idx_a)
@@ -286,12 +263,10 @@ class TestSLTRBerantai(unittest.TestCase):
         self._verifikasi_aturan_dosen(hasil)
         self.assertEqual(hasil.jumlah_app_tersambung, 3)
         self.assertEqual(hasil.jumlah_segmen, 3)
-        # Pastikan memakai metode ATRIBUT_DERET (bukan gagal deteksi)
         self.assertTrue(all(d["metode"] == "ATRIBUT_DERET" for d in hasil.detail_segmen))
         self.assertEqual([d["id_target"] for d in hasil.detail_segmen], ["P1", "P2", "P3"])
 
     def test_model_ml_link_prediction_valid(self):
-        """Pastikan bobot ML terkalibrasi, akurat >= 85%, dan skor ML terisi di layer hasil."""
         self._require_sbj0045()
         params = muat_parameter_terkalibrasi()
         model_ml = params.get("model_ml", {})
@@ -325,7 +300,6 @@ class TestSLTRBerantai(unittest.TestCase):
         )
 
     def test_pipeline_sltr_berantai_dengan_layer_sltr_terisi(self):
-        """Regresi screenshot user: walau Layer SLTR ikut terpilih, SLTR Berantai tetap ter-generate (189 fitur)."""
         self._require_sbj0045()
         lyr_sltr = QgsVectorLayer(
             os.path.join(self.sbj_dir, "SBJ0045_SLTR.gpkg"), "SBJ0045_SLTR", "ogr"
@@ -355,7 +329,6 @@ class TestSLTRBerantai(unittest.TestCase):
         )
 
     def test_app_merah_menyambung_ke_app_hijau_terdekat_bukan_tiang_jauh(self):
-        """APP Merah harus menyambung ke APP Hijau berderajat-1 terdekat, bukan lompat ke Tiang jauh."""
         fields_j = QgsFields()
         fields_j.append(QgsField("ID", QVariant.String))
         f_jtr = QgsFeature(fields_j, 1)
@@ -413,11 +386,9 @@ class TestSLTRBerantai(unittest.TestCase):
         self.assertAlmostEqual(seg_by_target["APP-MERAH-JTR"]["jarak_m"], 5.0, places=2)
         self.assertEqual(seg_by_target["APP-MERAH-JAUH"]["id_sumber"], "APP-HIJAU")
         self.assertAlmostEqual(seg_by_target["APP-MERAH-JAUH"]["jarak_m"], 10.0, places=2)
-        # Layer hasil juga berisi 1 garis ASLI + 3 garis USULAN = 4 fitur
         self.assertEqual(hasil.layer_hasil.featureCount(), 4)
 
     def test_tidak_melompati_app_dekat(self):
-        """Walau atribut deret terbalik, algoritma tidak boleh melompati APP dekat ke APP jauh."""
         fields_j = QgsFields()
         fields_j.append(QgsField("ID", QVariant.String))
         f_jtr = QgsFeature(fields_j, 1)
@@ -435,7 +406,6 @@ class TestSLTRBerantai(unittest.TestCase):
         fields_a.append(QgsField("TIANG_TR", QVariant.String))
         fields_a.append(QgsField("DERET_PELANGGAN", QVariant.Int))
 
-        # APP-A lebih dekat (12m) tapi deret=2; APP-B jauh (28m) tapi deret=1
         fa = QgsFeature(fields_a, 1)
         fa.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(0.0, 12.0)))
         fa.setAttributes(["APP-A", "T0", 2])
@@ -461,7 +431,6 @@ class TestSLTRBerantai(unittest.TestCase):
         self.assertAlmostEqual(seg_by_target["APP-B"]["jarak_m"], 16.0, places=2)
 
     def test_klaster_puskesmas_tidak_menyilang_atau_bolak_balik(self):
-        """Klaster rapat (Warung M. Al Ba / Puskesmas) harus menyambung pendek tanpa menyilang 60m."""
         fields_j = QgsFields()
         fields_j.append(QgsField("ID", QVariant.String))
         f_jtr = QgsFeature(fields_j, 1)
@@ -547,7 +516,6 @@ class TestSLTRBerantai(unittest.TestCase):
                     )
 
     def test_ui_urutan_dropdown_dan_filter_kode_otomatis(self):
-        """Urutan dropdown harus Gardu, APP, Tiang, JTR, SLTR serta filter kode auto-select bekerja."""
         proj = QgsProject.instance()
         root = proj.layerTreeRoot()
         layer_dibuat = []
@@ -573,7 +541,6 @@ class TestSLTRBerantai(unittest.TestCase):
                 _buat_layer_mem(f"{kode}_JTR", "LineString", grp)
                 _buat_layer_mem(f"{kode}_SLTR", "LineString", grp)
 
-            # Layer nama polos di dalam grup bernama SBJ0999
             g999_gardu = _buat_layer_mem("GARDU_TRAFO", "Point", grup_999)
             g999_app = _buat_layer_mem("APP_PELANGGAN", "Point", grup_999)
             g999_tiang = _buat_layer_mem("TIANG_TR", "Point", grup_999)
@@ -583,7 +550,6 @@ class TestSLTRBerantai(unittest.TestCase):
             dlg = GeoConnectAIDialog()
             self.assertTrue(hasattr(dlg, "txt_filter_kode"))
 
-            # Verifikasi urutan vertikal di groupbox: filter -> Gardu -> APP -> Tiang -> JTR -> SLTR
             urutan_widget = [
                 dlg.gb_layer_layout.itemAt(i).widget()
                 for i in range(dlg.gb_layer_layout.count())
@@ -596,7 +562,6 @@ class TestSLTRBerantai(unittest.TestCase):
             self.assertLess(posisi[dlg.cbo_tiang], posisi[dlg.cbo_jtr])
             self.assertLess(posisi[dlg.cbo_jtr], posisi[dlg.cbo_sltr])
 
-            # Ketik SBJ0056 -> kelima dropdown memilih layer SBJ0056_*
             dlg.txt_filter_kode.setText("SBJ0056")
             self.assertEqual(dlg.cbo_gardu.currentLayer().name(), "SBJ0056_GARDU")
             self.assertEqual(dlg.cbo_app.currentLayer().name(), "SBJ0056_APP")
@@ -604,7 +569,6 @@ class TestSLTRBerantai(unittest.TestCase):
             self.assertEqual(dlg.cbo_jtr.currentLayer().name(), "SBJ0056_JTR")
             self.assertEqual(dlg.cbo_sltr.currentLayer().name(), "SBJ0056_SLTR")
 
-            # Ketik SBJ0999 -> kelima dropdown memilih layer dari grup SBJ0999
             dlg.txt_filter_kode.setText("SBJ0999")
             self.assertEqual(dlg.cbo_gardu.currentLayer().id(), g999_gardu.id())
             self.assertEqual(dlg.cbo_app.currentLayer().id(), g999_app.id())
@@ -621,7 +585,6 @@ class TestSLTRBerantai(unittest.TestCase):
                     parent.removeChildNode(grp)
 
     def test_sltr_multilinestring_disalin_sebagai_linestring_asli(self):
-        """Fitur SLTR & JTR MultiLineString (FileGDB/QLR) harus berjalan mulus dan disalin sebagai LineString ASLI."""
         lyr_g = QgsVectorLayer("Point?crs=EPSG:32750", "M_GARDU", "memory")
         fg = QgsFeature(lyr_g.fields())
         fg.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(520000.0, 9880000.0)))
@@ -676,7 +639,6 @@ class TestSLTRBerantai(unittest.TestCase):
             self.assertEqual(QgsWkbTypes.flatType(f.geometry().wkbType()), QgsWkbTypes.LineString)
 
     def test_fallback_sltr_dari_layer_master_project(self):
-        """Saat grup SBJ0056 hanya punya 4 layer tanpa SLTR, UI & pipeline otomatis memakai SLTR_P dari MASTER."""
         proj = QgsProject.instance()
         root = proj.layerTreeRoot()
         layer_dibuat = []
@@ -702,7 +664,6 @@ class TestSLTRBerantai(unittest.TestCase):
                 layer_dibuat.append(lyr)
                 return lyr
 
-            # Layer MASTER berisi SLTR gabungan (1 segmen di area SBJ0056, 1 segmen jauh 20 km)
             lyr_sltr_master = _tambah_mem(
                 "SLTR_P",
                 "MultiLineString",
@@ -733,7 +694,6 @@ class TestSLTRBerantai(unittest.TestCase):
             self.assertEqual(dlg.cbo_sltr.currentLayer().id(), lyr_sltr_master.id())
             dlg.close()
 
-            # Jalankan pipeline bahkan saat layer_sltr=None (uji fallback project di pipeline)
             cfg = PipelineConfig(
                 layer_gardu=lyr_g,
                 layer_jtr=lyr_j,
@@ -746,7 +706,6 @@ class TestSLTRBerantai(unittest.TestCase):
             hasil = jalankan_pipeline(cfg)
             self.assertTrue(hasil.sukses, f"Pipeline fallback gagal: {hasil.pesan_error}")
             statuses = [f["STATUS"] for f in hasil.layer_sltr_usulan.getFeatures()]
-            # Hanya 1 segmen area SBJ0056 yang disalin sebagai ASLI (segmen jauh 20km tidak ikut), + 1 USULAN
             self.assertEqual(statuses.count("ASLI"), 1)
             self.assertEqual(statuses.count("USULAN"), 1)
         finally:
@@ -758,10 +717,6 @@ class TestSLTRBerantai(unittest.TestCase):
                     parent.removeChildNode(grp)
 
     def test_validasi_app_terisolasi_dan_stub_sltr_sbj0056(self):
-        """Titik APP dengan stub SLTR (<0.8m) atau app_cover_m besar tidak boleh jadi titik hijau tanpa garis."""
-        # Simulasi koordinat sekitar Tiang B002 SBJ0056 (EPSG:32750 sintetis identik jarak)
-        # JTR pada y=0, Tiang B002 di (0, 0), APP 232110001120 di (-0.7, -14.3), APP 232110001226 di (-4.6, -19.31)
-        # Jarak 232110001120 -> 232110001226 ~ 6.35 m
         lyr_g = QgsVectorLayer("Point?crs=EPSG:32750", "B56_GARDU", "memory")
         fg = QgsFeature(lyr_g.fields())
         fg.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(520000.0, 9880000.0)))
@@ -787,7 +742,6 @@ class TestSLTRBerantai(unittest.TestCase):
         pt_1120 = QgsPointXY(520019.3, 9879985.7)
         pt_1226 = QgsPointXY(520015.4, 9879980.69)
 
-        # SLTR memiliki 1 garis valid (B002 -> 232110001120) dan 1 stub degenerat (<0.8m) menempel di 232110001226
         lyr_s = QgsVectorLayer("MultiLineString?crs=EPSG:32750", "B56_SLTR", "memory")
         fs_valid = QgsFeature(lyr_s.fields())
         fs_valid.setGeometry(QgsGeometry.fromMultiPolylineXY([[
@@ -817,7 +771,6 @@ class TestSLTRBerantai(unittest.TestCase):
         fa2.setAttributes(["232110001226", "B002", 2])
         pr_a.addFeatures([fa1, fa2])
 
-        # Uji 1: Pipeline dengan stub SLTR dan app_cover_m=7.0 (> 6.35 m jarak ke 232110001120)
         cfg = PipelineConfig(
             layer_gardu=lyr_g,
             layer_jtr=lyr_j,
@@ -846,7 +799,6 @@ class TestSLTRBerantai(unittest.TestCase):
         self.assertEqual(usulan_list[0]["ID_TARGET"], "232110001226")
         self.assertAlmostEqual(usulan_list[0]["JARAK_M"], 6.348, delta=0.05)
 
-        # Uji 2: Orphan Rescue langsung di buat_sltr_berantai bila APP yatim masuk daftar_app_eksisting
         fj_copy = next(lyr_j.getFeatures())
         ft_copy = next(lyr_t.getFeatures())
         fs_valid_copy = list(lyr_s.getFeatures())[0]
@@ -867,7 +819,6 @@ class TestSLTRBerantai(unittest.TestCase):
         self.assertEqual(res_orphan.detail_segmen[0]["id_target"], "232110001226")
 
     def test_pertahankan_sltr_asli_dan_atribut_pln_rds0323(self):
-        """Saat seluruh APP sudah punya SLTR eksisting, SLTR ASLI & seluruh atribut PLN tidak boleh dihapus/ditimpa."""
         lyr_g = QgsVectorLayer("Point?crs=EPSG:3857", "R_GARDU", "memory")
         pr_g = lyr_g.dataProvider()
         pr_g.addAttributes([QgsField("KODE_GARDU", QVariant.String)])
@@ -889,7 +840,6 @@ class TestSLTRBerantai(unittest.TestCase):
         fj.setAttributes(["GD RDS0323_C_TG_C012", "GD RDS0323"])
         pr_j.addFeatures([fj])
 
-        # Skema SLTR asli lengkap sesuai screenshot 3 user
         lyr_s = QgsVectorLayer("MultiLineString?crs=EPSG:3857", "R_SLTR", "memory")
         pr_s = lyr_s.dataProvider()
         pr_s.addAttributes([
@@ -943,14 +893,12 @@ class TestSLTRBerantai(unittest.TestCase):
         hasil = jalankan_pipeline(cfg)
         self.assertTrue(hasil.sukses, f"Pipeline gagal: {hasil.pesan_error}")
 
-        # APP tidak boleh hilang sebagian dan atribut asli tetap tersimpan
         self.assertEqual(hasil.layer_app_anomali.featureCount(), 1)
         feat_app_out = next(hasil.layer_app_anomali.getFeatures())
         self.assertEqual(feat_app_out["STATUS"], "ADA")
         self.assertEqual(feat_app_out["DAYA"], 900)
         self.assertEqual(feat_app_out["KODE_GARDU"], "GD RDS0323")
 
-        # SLTR asli tidak boleh terhapus/diganti USULAN & atribut PLN harus ikut terbawa
         feat_sltr_out = list(hasil.layer_sltr_usulan.getFeatures())
         self.assertEqual(len(feat_sltr_out), 1)
         f0 = feat_sltr_out[0]
@@ -963,12 +911,10 @@ class TestSLTRBerantai(unittest.TestCase):
         self.assertEqual(f0["IDPELANGGAN"], "232301249083")
         self.assertEqual(f0["STATUS_ASLI"], "OPERATING")
 
-        # Pastikan layer sumber/master 100% utuh
         self.assertEqual([f.geometry().asWkt() for f in lyr_s.getFeatures()], wkt_sltr_master_awal)
         self.assertEqual([f.geometry().asWkt() for f in lyr_a.getFeatures()], wkt_app_master_awal)
 
     def test_ambil_sltr_fallback_saat_setfilterrect_kosong(self):
-        """Jika setFilterRect provider FileGDB (.spx rusak) mengembalikan [], fallback stream harus mengambil SLTR di bbox."""
         lyr_real = QgsVectorLayer("LineString?crs=EPSG:3857", "MOCK_BIG_SLTR", "memory")
         pr = lyr_real.dataProvider()
         pr.addAttributes([QgsField("ID_STLTR", QVariant.String)])
@@ -991,10 +937,10 @@ class TestSLTRBerantai(unittest.TestCase):
             def fields(self):
                 return self._inner.fields()
             def featureCount(self):
-                return 178944  # simulasi layer master > 5000
+                return 178944
             def getFeatures(self, req=None):
                 if req is not None and hasattr(req, "filterRect") and not req.filterRect().isNull():
-                    return iter(())  # simulasi .spx FileGDB rusak mengembalikan 0 fitur
+                    return iter(())
                 return self._inner.getFeatures()
 
         bbox = QgsRectangle(12934000.0, -209400.0, 12934150.0, -209250.0)
@@ -1006,8 +952,6 @@ class TestSLTRBerantai(unittest.TestCase):
         self.assertEqual(fitur_tr[0]["ID_STLTR"], "SLTR-RDS-01")
 
     def test_impor_excel_sincal_dan_koordinat_master_bersimbol(self):
-        """Uji impor Excel SINCAL (SBJ0055.xlsx) & tabel koordinat campuran format MASTER bersimbol PLN."""
-        # 1. Uji tabel koordinat lapangan campuran format MASTER (desimal koma Indonesia)
         import openpyxl
         temp_dir = tempfile.mkdtemp()
         try:
@@ -1037,7 +981,6 @@ class TestSLTRBerantai(unittest.TestCase):
             self.assertEqual(hasil_imp["JTR"].featureCount(), 1)
             self.assertEqual(next(hasil_imp["APP"].getFeatures())["IDPELANGGAN"], "232110099901")
 
-            # Jalankan pipeline langsung dari layer hasil impor Excel
             res_pipe = jalankan_pipeline(PipelineConfig(
                 layer_gardu=hasil_imp["GARDU"],
                 layer_app=hasil_imp["APP"],
@@ -1049,7 +992,6 @@ class TestSLTRBerantai(unittest.TestCase):
             self.assertTrue(res_pipe.sukses, f"Pipeline dari Excel gagal: {res_pipe.pesan_error}")
             self.assertEqual(res_pipe.ringkasan["sltr_usulan_dibuat"], 1)
 
-            # 2. Uji berkas nyata ekspor SINCAL SBJ0055.xlsx jika tersedia di disk
             sbj55_path = r"d:\MAGANG PLN\PLN DATA QGIS TO SINCAL\SAMBOJA\SBJ0055.xlsx"
             if os.path.exists(sbj55_path):
                 hasil_55 = impor_tabel_koordinat_otomatis(sbj55_path)
@@ -1076,7 +1018,6 @@ class TestSLTRBerantai(unittest.TestCase):
             shutil.rmtree(temp_dir, ignore_errors=True)
 
     def test_mode_bercabang_pola_master_sbj0045(self):
-        """Mode AI bercabang berurutan harus menyamai >= 90% edge SLTR DATA MASTER SBJ0045 dan 100% APP tersambung."""
         self._require_sbj0045()
         import math
         lyr_sltr_master = QgsVectorLayer(
@@ -1127,7 +1068,6 @@ class TestSLTRBerantai(unittest.TestCase):
         self.assertGreaterEqual(kecocokan, 0.90)
 
     def test_semua_app_menjadi_hijau_dan_tersambung_sltr_final(self):
-        """Semua titik APP wajib berstatus ADA (simbol Hijau tunggal) dan tersambung ke SLTR Final."""
         self._require_sbj0045()
         from qgis.core import QgsSingleSymbolRenderer
         cfg = PipelineConfig(
@@ -1147,14 +1087,12 @@ class TestSLTRBerantai(unittest.TestCase):
         self.assertEqual(hasil.ringkasan["app_tanpa_usulan"], 0)
         self.assertEqual(hasil.ringkasan["app_tersambung_final"], 189)
 
-        # Semua fitur APP harus berstatus ADA dan layer memakai simbol hijau tunggal
         status_app = {f["STATUS"] for f in hasil.layer_app_anomali.getFeatures()}
         self.assertEqual(status_app, {"ADA"})
         self.assertIsInstance(hasil.layer_app_anomali.renderer(), QgsSingleSymbolRenderer)
         self.assertEqual(hasil.layer_app_anomali.renderer().symbol().color().name().lower(), "#10b981")
 
     def test_auto_tuning_ml_dataset_baru_jarak_lebar(self):
-        """Auto-tuning ML on-the-fly wajib menyesuaikan bobot & radius otomatis pada dataset baru berjarak lebar (70-75 m)."""
         lyr_g = QgsVectorLayer("Point?crs=EPSG:32750", "PEDESAAN_GARDU", "memory")
         fg = QgsFeature(lyr_g.fields())
         fg.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(540000.0, 9860000.0)))
@@ -1168,7 +1106,6 @@ class TestSLTRBerantai(unittest.TestCase):
         ]))
         lyr_j.dataProvider().addFeatures([fj])
 
-        # 12 segmen SLTR eksisting ~70m (melatih fine-tuning) + 4 APP baru berjarak 75m
         lyr_s = QgsVectorLayer("LineString?crs=EPSG:32750", "PEDESAAN_SLTR", "memory")
         lyr_a = QgsVectorLayer("Point?crs=EPSG:32750", "PEDESAAN_APP", "memory")
         sltr_feats = []
@@ -1205,6 +1142,53 @@ class TestSLTRBerantai(unittest.TestCase):
         self.assertEqual(hasil.ringkasan.get("ml_tuning_mode"), "ONLINE_FINE_TUNE_SLTR_EKSISTING")
         self.assertEqual(hasil.ringkasan.get("app_tanpa_usulan"), 0)
         self.assertEqual(hasil.ringkasan.get("app_tersambung_final"), 16)
+
+    def test_aturan_maks_2_garis_app_ke_app_tiang_tidak_dihitung(self):
+        lyr_t = QgsVectorLayer("Point?crs=EPSG:32750", "TIANG", "memory")
+        ft = QgsFeature(lyr_t.fields())
+        ft.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(540000.0, 9860000.0)))
+        lyr_t.dataProvider().addFeatures([ft])
+
+        lyr_j = QgsVectorLayer("LineString?crs=EPSG:32750", "JTR", "memory")
+        fj = QgsFeature(lyr_j.fields())
+        fj.setGeometry(QgsGeometry.fromPolylineXY([
+            QgsPointXY(539990.0, 9860000.0),
+            QgsPointXY(540000.0, 9860000.0),
+        ]))
+        lyr_j.dataProvider().addFeatures([fj])
+
+        coords_app = [
+            (540008.0, 9860000.0),
+            (540018.0, 9860008.0),
+            (540018.0, 9859992.0),
+            (540020.0, 9860000.0),
+            (540030.0, 9860000.0),
+        ]
+        lyr_a = QgsVectorLayer("Point?crs=EPSG:32750", "APP", "memory")
+        pr_a = lyr_a.dataProvider()
+        pr_a.addAttributes([QgsField("IDPELANGGAN", QVariant.String)])
+        lyr_a.updateFields()
+        feats_a = []
+        for idx_c, (ax, ay) in enumerate(coords_app, start=1):
+            fa = QgsFeature(lyr_a.fields())
+            fa.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(ax, ay)))
+            fa.setAttributes([f"APP_{idx_c}"])
+            feats_a.append(fa)
+        pr_a.addFeatures(feats_a)
+
+        hasil = buat_sltr_berantai(
+            daftar_app=list(lyr_a.getFeatures()),
+            daftar_jaringan_aktif=list(lyr_j.getFeatures()),
+            daftar_tiang=list(lyr_t.getFeatures()),
+            field_id_app="IDPELANGGAN",
+            crs=QgsCoordinateReferenceSystem("EPSG:32750"),
+            izinkan_bercabang=True,
+        )
+        self.assertEqual(hasil.jumlah_app_tersambung, 5)
+        self.assertEqual(hasil.jumlah_app_tanpa_usulan, 0)
+        for aid, deg in hasil.degree_app.items():
+            self.assertLessEqual(deg["app_ke_app"], 2, f"{aid} melebihi batas 2 garis APP-ke-APP: {deg}")
+        self.assertLessEqual(hasil.degree_app["APP_1"]["total"], 3)
 
 
 if __name__ == "__main__":

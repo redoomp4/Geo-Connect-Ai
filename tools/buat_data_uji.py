@@ -1,13 +1,6 @@
-"""Skrip pembantu untuk membuat berkas GeoPackage data uji sintetis.
-
-Menghasilkan berkas `dataset_uji.gpkg` lokal yang memuat layer Gardu, JTR, dan APP
-dengan berbagai skenario kerusakan jaringan untuk pengujian fungsional.
-"""
-
 import os
 import sys
 
-# Tambahkan direktori root proyek ke sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from qgis.core import QgsApplication

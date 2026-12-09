@@ -1,9 +1,3 @@
-"""Modul validasi data input topologi jaringan listrik.
-
-Memeriksa anomali geometri (null, kosong, tidak valid, panjang nol, tipe tidak sesuai)
-dan duplikasi tanpa pernah mengubah data pada layer sumber.
-"""
-
 import math
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -47,7 +41,6 @@ def buat_field_qgis(
     len_field: int = 0,
     prec: int = 0,
 ) -> Any:
-    """Membuat QgsField kompatibel Qt5/Qt6 tanpa pemotongan panjang teks (len=0 default)."""
     if QgsField is None:
         return None
     t_low = (tipe or "string").strip().lower()
@@ -65,7 +58,6 @@ def buat_field_qgis(
 
 
 def _coerse_nilai_ke_field(val: Any, fld: Any) -> Any:
-    """Menormalisasi nilai atribut agar sesuai dengan skema QgsField memori target."""
     if val is None:
         return None
     if hasattr(val, "isNull") and callable(val.isNull):
@@ -104,7 +96,6 @@ def _coerse_nilai_ke_field(val: Any, fld: Any) -> Any:
     if "date" in tname_low or "time" in tname_low:
         return val
 
-    # Kolom teks / lainnya
     s_val = str(val) if not isinstance(val, str) else val
     max_len = fld.length() if hasattr(fld, "length") else 0
     if max_len and max_len > 0 and len(s_val) > max_len:
@@ -117,7 +108,6 @@ def tambah_fitur_memori_aman(
     daftar_fitur: List[Any],
     batch_size: int = 10000,
 ) -> int:
-    """Menambahkan fitur ke memory layer secara batch dengan fallback normalisasi jika gagal."""
     if layer_mem is None or not daftar_fitur:
         return 0
 
@@ -148,7 +138,6 @@ def tambah_fitur_memori_aman(
             total_ditambah += len(added)
             continue
 
-        # Fallback per sub-batch kecil / per-fitur agar 1 baris anomali tidak membatalkan sisa batch
         for j in range(0, len(chunk), 250):
             sub = chunk[j:j + 250]
             sub_norm = [_buat_fitur_normal(f) for f in sub]
@@ -166,7 +155,6 @@ def tambah_fitur_memori_aman(
 
 
 def _daftar_kandidat_kolom_id(f_names_lower: List[str], jenis: Optional[str] = None) -> List[str]:
-    """Mengembalikan urutan prioritas nama kolom identifier berdasarkan jenis layer."""
     jenis_upper = (jenis or "").upper()
     if jenis_upper == "APP":
         return [
@@ -228,7 +216,6 @@ def tentukan_daftar_indeks_id(
     field_id: Optional[str] = None,
     jenis: Optional[str] = None,
 ) -> List[int]:
-    """Menentukan daftar indeks kolom kandidat ID sekali per layer agar pembacaan massal cepat."""
     if fields is None:
         return []
     f_names = [f.name() for f in fields]
@@ -250,7 +237,6 @@ def bangun_skema_gabungan(
     fields_dasar: Any,
     daftar_fitur_asal: Optional[List[Any]] = None,
 ) -> Tuple[Any, List[Tuple[int, int]], Dict[str, int]]:
-    """Menggabungkan kolom output plugin dengan seluruh kolom asli dari fitur sumber secara non-destruktif."""
     if QgsFields is None:
         return fields_dasar, [], {}
 
@@ -277,7 +263,6 @@ def bangun_skema_gabungan(
             sf = src_fields.at(s_idx)
             s_low = sf.name().lower()
             tname_low = (sf.typeName() if hasattr(sf, "typeName") else "").lower()
-            # Hindari bentrok primary-key 'fid' pada GeoPackage serta kolom biner/blob
             if s_low == "fid" or any(b in tname_low for b in ("binary", "blob", "bytearray")):
                 continue
             nama_tujuan = sf.name()
@@ -287,7 +272,6 @@ def bangun_skema_gabungan(
                     continue
             nf = QgsField(sf)
             nf.setName(nama_tujuan)
-            # Hilangkan batasan panjang pada kolom teks agar QgsMemoryProvider tidak membatalkan batch fitur
             is_num = nf.isNumeric() if hasattr(nf, "isNumeric") else False
             if not is_num and ("str" in tname_low or "text" in tname_low or "char" in tname_low or nf.length() > 0):
                 if "date" not in tname_low and "time" not in tname_low:
@@ -310,7 +294,6 @@ def susun_atribut_dengan_asal(
     peta_nama_lower: Optional[Dict[str, int]] = None,
     override_asal: Optional[Dict[str, Any]] = None,
 ) -> List[Any]:
-    """Menyusun daftar nilai atribut lengkap berisi nilai plugin diikuti nilai atribut fitur asli."""
     attrs: List[Any] = [None] * max(total_fields, len(nilai_dasar))
     for i, v in enumerate(nilai_dasar):
         attrs[i] = v
@@ -334,7 +317,6 @@ def susun_atribut_dengan_asal(
 
 
 def _nilai_id_valid(val: Any) -> Any:
-    """Mengembalikan nilai ID terbersihkan atau None jika merupakan placeholder kosong."""
     if val is None or isinstance(val, bool):
         return None
     if isinstance(val, str):
@@ -349,7 +331,6 @@ def _nilai_id_valid(val: Any) -> Any:
 
 
 def resolve_id_fitur(feature: Any, indeks_kandidat: List[int]) -> Any:
-    """Mengambil nilai ID pertama yang valid menggunakan indeks kolom pre-computed."""
     if indeks_kandidat and hasattr(feature, "attribute"):
         for idx_k in indeks_kandidat:
             bersih = _nilai_id_valid(feature.attribute(idx_k))
@@ -359,7 +340,6 @@ def resolve_id_fitur(feature: Any, indeks_kandidat: List[int]) -> Any:
 
 
 def ambil_nilai_id(feature: Any, field_id: Optional[str] = None, jenis: Optional[str] = None) -> Any:
-    """Mengambil nilai identifier fitur dengan fallback ke kandidat nama kolom PLN atau fid jika kosong."""
     if field_id and hasattr(feature, "fields") and feature.fields().indexOf(field_id) != -1:
         bersih = _nilai_id_valid(feature[field_id])
         if bersih is not None:
@@ -379,7 +359,6 @@ def ambil_nilai_id(feature: Any, field_id: Optional[str] = None, jenis: Optional
 
 
 def _parse_koordinat_aman(val: Any) -> Optional[float]:
-    """Mengonversi angka atau string koordinat (termasuk koma desimal lokal) menjadi float."""
     if val is None or isinstance(val, bool):
         return None
     if isinstance(val, (int, float)):
@@ -400,7 +379,6 @@ def _parse_koordinat_aman(val: Any) -> Optional[float]:
 
 
 def _tentukan_indeks_kolom_koordinat(fields: Any) -> Tuple[List[int], List[int]]:
-    """Menentukan indeks kandidat kolom Y/Lintang dan X/Bujur pada sebuah layer."""
     if fields is None:
         return [], []
     norm_to_idx: Dict[str, int] = {}
@@ -422,7 +400,6 @@ def _coba_rekonstruksi_titik(
     indeks_lon: List[int],
     transform_wgs_ke_layer: Any = None,
 ) -> Optional[Any]:
-    """Membangun QgsGeometry titik dari atribut LAT/LONG bila geometri sumber kosong atau (0, 0)."""
     if QgsGeometry is None or QgsPointXY is None or not indeks_lat or not indeks_lon:
         return None
     lat_v = None
@@ -440,7 +417,6 @@ def _coba_rekonstruksi_titik(
     if lat_v is None or lon_v is None or (abs(lat_v) < 1e-6 and abs(lon_v) < 1e-6):
         return None
 
-    # Auto-swap bila pengguna menukar kolom Lintang dan Bujur untuk wilayah Indonesia
     if 90.0 < abs(lat_v) <= 180.0 and abs(lon_v) <= 90.0:
         lat_v, lon_v = lon_v, lat_v
 
@@ -458,7 +434,6 @@ def validasi_data(
     jenis: str,
     field_id: Optional[str] = None,
 ) -> HasilValidasi:
-    """Memvalidasi layer vektor input dan menyaring data bermasalah tanpa menyentuh sumber."""
     hasil = HasilValidasi()
     if layer is None:
         hasil.bermasalah.append({
@@ -504,7 +479,6 @@ def validasi_data(
 
         geom = f.geometry()
 
-        # Cek titik nol (0, 0) atau geometri kosong -> rekonstruksi non-destruktif dari kolom koordinat
         geometri_nol = False
         if (
             tipe_diharapkan_point
@@ -546,7 +520,6 @@ def validasi_data(
 
         if QgsWkbTypes is not None:
             tipe_geom = geom.type()
-            # Dukung layer GARDU bertipe poligon (mis. GARDU_DISTRIBUSI MultiPolygon) non-destruktif
             if jenis_upper == "GARDU" and tipe_geom == QgsWkbTypes.PolygonGeometry:
                 geom_pt = geom.pointOnSurface()
                 if geom_pt is None or geom_pt.isNull() or geom_pt.isEmpty():
@@ -575,7 +548,6 @@ def validasi_data(
                 })
                 continue
 
-            # Jalur cepat untuk titik tunggal valid tanpa overhead GEOS/WKT
             if tipe_geom == QgsWkbTypes.PointGeometry and not geom.isMultipart():
                 pt_c = geom.asPoint()
                 if not (math.isfinite(pt_c.x()) and math.isfinite(pt_c.y())):

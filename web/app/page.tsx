@@ -3,8 +3,6 @@ import { Reveal } from "@/components/Reveal";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
-// Tempel link YouTube tutorial Anda di sini (mendukung youtu.be/... atau youtube.com/watch?v=...)
-// Bisa juga diisi lewat environment variable NEXT_PUBLIC_TUTORIAL_YOUTUBE_URL di Vercel.
 const TUTORIAL_YOUTUBE_URL =
   process.env.NEXT_PUBLIC_TUTORIAL_YOUTUBE_URL ?? "";
 
@@ -52,7 +50,6 @@ export default function HomePage() {
       <SiteHeader />
 
       <main>
-        {/* 1. Pembuka Produk */}
         <section className="band band-hero">
           <div className="container hero-grid">
             <div className="hero-enter">
@@ -99,7 +96,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 2. Bukti Hasil Peta Nyata */}
         <section id="hasil" className="band band-surface">
           <div className="container">
             <Reveal>
@@ -172,7 +168,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 3. Paket Lisensi Faktual (Gratis vs Pro 1 Perangkat) */}
         <section id="paket" className="band">
           <div className="container">
             <Reveal>
@@ -228,7 +223,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 4. Pemasangan Cepat pada QGIS yang Sudah Ada */}
         <section id="pasang" className="band band-surface">
           <div className="container">
             <Reveal>
@@ -379,7 +373,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 5. Video Tutorial Pemakaian di QGIS */}
         <section id="tutorial" className="band">
           <div className="container">
             <Reveal>
@@ -445,7 +438,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 6. Pertanyaan Umum (FAQ) */}
         <section id="faq" className="band band-surface">
           <div className="container">
             <Reveal>
@@ -470,7 +462,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 6. Penutup */}
         <section className="band band-inverse">
           <div className="container">
             <Reveal>

@@ -1,9 +1,3 @@
-"""Modul deteksi dan penyambungan dangling line pada Jaringan Tegangan Rendah (JTR).
-
-Mendeteksi ujung garis yang menggantung (tanpa sambungan ke segmen lain atau Gardu)
-dan mengusulkan garis penghubung baru ke segmen terdekat dalam batas toleransi.
-"""
-
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 try:
@@ -36,7 +30,6 @@ from .validator import ambil_nilai_id, buat_field_qgis, tambah_fitur_memori_aman
 
 
 class HasilDangling:
-    """Hasil deteksi dan penyambungan garis dangling."""
 
     def __init__(self):
         self.layer_hasil: Optional[Any] = None
@@ -51,7 +44,6 @@ _METODE_BUKAN_DANGLING = {"SAMBUNG_TIANG", "GARIS_BARU_GARDU"}
 
 
 def _ambil_metode_jtr(fitur: Any) -> str:
-    """Mengambil nilai kolom METODE dari fitur JTR hasil snapping jika tersedia."""
     if hasattr(fitur, "fields") and hasattr(fitur, "attribute"):
         idx = fitur.fields().indexOf("METODE")
         if idx != -1:
@@ -68,12 +60,6 @@ def deteksi_dangling(
     field_id_gardu: Optional[str] = None,
     titik_terminal: Optional[List[Any]] = None,
 ) -> List[Dict[str, Any]]:
-    """Mendeteksi seluruh ujung dangling pada kumpulan segmen JTR.
-
-    Segmen penghubung Gardu hasil snapping (`SAMBUNG_TIANG`, `GARIS_BARU_GARDU`)
-    serta ujung yang sudah menempel tepat di Gardu atau titik terminal SLTR/Tiang
-    yang diberikan tidak dianggap sebagai ujung dangling.
-    """
     if not daftar_jtr:
         return []
 
@@ -196,7 +182,6 @@ def sambung_dangling(
     crs: Optional[Any] = None,
     graf: Optional[Dict[str, Any]] = None,
 ) -> HasilDangling:
-    """Menyambungkan ujung-ujung dangling ke segmen JTR lain terdekat dalam toleransi."""
     hasil = HasilDangling()
     hasil.jumlah_terdeteksi = len(daftar_dangling)
     auth_id = crs.authid() if (crs and hasattr(crs, "authid")) else "EPSG:32750"

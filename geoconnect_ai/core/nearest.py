@@ -1,9 +1,3 @@
-"""Modul pencarian spasial tetangga terdekat (Nearest Neighbor).
-
-Mengatasi limitasi bounding-box QgsSpatialIndex dengan mengambil k>=8 kandidat,
-menghitung jarak eksak ke geometri, dan menerapkan tie-break ID terkecil.
-"""
-
 from typing import Any, Dict, Optional, Set, Tuple
 
 try:
@@ -26,25 +20,9 @@ def cari_terdekat(
     filter_ids: Optional[Set[Any]] = None,
     kecualikan_id: Optional[Any] = None,
 ) -> Tuple[Optional[Any], Optional[Any], float]:
-    """Mencari geometri terdekat dalam indeks spasial dengan jarak eksak.
-
-    Args:
-        geom_sumber: Titik atau geometri acuan (QgsGeometry atau QgsPointXY).
-        spatial_index: Indeks spasial QgsSpatialIndex.
-        dict_geometri: Pemetaan ID -> QgsGeometry eksak.
-        k: Jumlah kandidat awal dari indeks spasial (default 8).
-        filter_ids: Himpunan ID yang diizinkan (misal hanya jaringan aktif).
-        kecualikan_id: ID yang tidak boleh dipilih (misal fitur dirinya sendiri).
-
-    Returns:
-        Tuple[Optional[Any], Optional[Any], float]:
-            (ID fitur terdekat, QgsPointXY titik terdekat pada target, jarak eksak dalam meter).
-            Jika tidak ada kandidat, mengembalikan (None, None, float('inf')).
-    """
     if spatial_index is None or not dict_geometri or geom_sumber is None:
         return None, None, float("inf")
 
-    # Pastikan geom_sumber berupa objek QgsGeometry agar dapat menghitung distance ke QgsGeometry lain
     if QgsPointXY is not None and isinstance(geom_sumber, QgsPointXY):
         geom_qgs = QgsGeometry.fromPointXY(geom_sumber)
     elif QgsGeometry is not None and isinstance(geom_sumber, QgsGeometry):
@@ -60,7 +38,6 @@ def cari_terdekat(
     if geom_qgs is None:
         return None, None, float("inf")
 
-    # Ambil kandidat dari spatial index
     kandidat_ids = spatial_index.nearestNeighbor(geom_qgs, max(k, 8))
     if not kandidat_ids:
         return None, None, float("inf")
@@ -81,7 +58,6 @@ def cari_terdekat(
 
         jarak = geom_qgs.distance(geom_target)
 
-        # Cek apakah lebih dekat atau tie-break dengan ID terkecil
         is_closer = jarak < (jarak_terkecil - 1e-9)
         is_tie = abs(jarak - jarak_terkecil) <= 1e-9
         tie_break_wins = is_tie and (terdekat_id is None or str(fid) < str(terdekat_id))
@@ -95,7 +71,6 @@ def cari_terdekat(
     if terdekat_id is None:
         return None, None, float("inf")
 
-    # Ambil titik terdekat sebagai QgsPointXY
     pt_xy = None
     if titik_terdekat is not None:
         if hasattr(titik_terdekat, "asPoint"):

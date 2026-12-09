@@ -1,10 +1,3 @@
-"""Modul deteksi anomali keterhubungan APP (kWh meter pelanggan).
-
-Mereplikasi aturan QGIS Topology Checker 'point not covered by segment':
-Jika jarak APP ke garis jaringan terdekat <= app_cover_m (0.5 m), maka status 'ADA'.
-Jika jarak > app_cover_m, maka status 'TIDAK ADA' (anomali).
-"""
-
 from typing import Any, Dict, List, Optional, Tuple
 
 try:
@@ -43,7 +36,6 @@ from .validator import (
 
 
 class HasilAnomaliAPP:
-    """Hasil analisis status keterhubungan APP."""
 
     def __init__(self):
         self.layer_hasil: Optional[Any] = None
@@ -62,7 +54,6 @@ def deteksi_anomali_app(
     field_id_jaringan: Optional[str] = None,
     crs: Optional[Any] = None,
 ) -> HasilAnomaliAPP:
-    """Mendeteksi apakah tiap titik APP berada pada garis jaringan listrik."""
     hasil = HasilAnomaliAPP()
     hasil.jumlah_total = len(daftar_app)
     auth_id = crs.authid() if (crs and hasattr(crs, "authid")) else "EPSG:32750"
@@ -91,7 +82,6 @@ def deteksi_anomali_app(
     dict_id_jaringan = {}
     cache_indeks_jaringan: Dict[Tuple[str, ...], List[int]] = {}
 
-    # Gunakan idx_global sebagai ID unik untuk menghindari tabrakan FID lintas layer
     for idx_global, j in enumerate(daftar_jaringan, start=1):
         fid = idx_global
         if hasattr(j, "fields"):

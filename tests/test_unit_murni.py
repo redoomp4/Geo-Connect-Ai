@@ -1,9 +1,3 @@
-"""Unit test murni (pure Python) untuk GeoConnect-AI.
-
-Dapat dijalankan secara mandiri tanpa memerlukan instalasi QGIS
-menggunakan `python -m unittest tests/test_unit_murni.py`.
-"""
-
 import math
 import os
 import unittest
@@ -41,7 +35,6 @@ from geoconnect_ai.core.lisensi import (
 
 
 class TestConfig(unittest.TestCase):
-    """Pengujian konfigurasi default dan kustom."""
 
     def test_toleransi_default(self):
         cfg = ToleransiConfig()
@@ -67,42 +60,34 @@ class TestConfig(unittest.TestCase):
 
 
 class TestCRSUtils(unittest.TestCase):
-    """Pengujian perhitungan zona UTM dan EPSG otomatis."""
 
     def test_zona_utm_balikpapan(self):
-        # Balikpapan bujur ~116.82 E -> UTM Zona 50
         zona = hitung_zona_utm(116.82)
         self.assertEqual(zona, 50)
 
     def test_zona_utm_jakarta(self):
-        # Jakarta bujur ~106.82 E -> UTM Zona 48
         zona = hitung_zona_utm(106.82)
         self.assertEqual(zona, 48)
 
     def test_zona_utm_jayapura(self):
-        # Jayapura bujur ~140.7 E -> UTM Zona 54
         zona = hitung_zona_utm(140.7)
         self.assertEqual(zona, 54)
 
     def test_zona_utm_batas(self):
-        # Batas bujur -180 -> zona 1, +180 -> zona 60
         self.assertEqual(hitung_zona_utm(-179.9), 1)
         self.assertEqual(hitung_zona_utm(179.9), 60)
         self.assertEqual(hitung_zona_utm(0.0), 31)
 
     def test_epsg_utm_balikpapan(self):
-        # Balikpapan: lintang selatan (-1.26), bujur 116.82 -> EPSG:32750
         epsg = hitung_epsg_utm(116.82, -1.26)
         self.assertEqual(epsg, 32750)
 
     def test_epsg_utm_tarakan(self):
-        # Tarakan, Kaltara: lintang utara (+3.32), bujur 117.58 -> EPSG:32650
         epsg = hitung_epsg_utm(117.58, 3.32)
         self.assertEqual(epsg, 32650)
 
 
 class TestKunciNode(unittest.TestCase):
-    """Pengujian kuantisasi node pada grid epsilon."""
 
     def test_kunci_node_berimpit(self):
         p1 = kunci_node(500000.00, 9800000.00, epsilon=0.05)
@@ -116,7 +101,6 @@ class TestKunciNode(unittest.TestCase):
 
 
 class TestUnionFindDanGraf(unittest.TestCase):
-    """Pengujian struktur data Union-Find dan pembuatan graf topologi."""
 
     def test_disjoint_set_dasar(self):
         ds = DisjointSet()
@@ -136,9 +120,6 @@ class TestUnionFindDanGraf(unittest.TestCase):
         self.assertEqual(len(comps), 1)
 
     def test_bangun_graf_dan_komponen(self):
-        # Komponen 1: S1 (0,0)->(10,0), S2 (10,0)->(20,0) [Panjang 20]
-        # Gardu G1 di (0,0)
-        # Komponen 2: S3 (100,100)->(150,100) [Panjang 50, terisolasi tanpa gardu]
         segmen = [
             {"id": "S1", "start": (0.0, 0.0), "end": (10.0, 0.0), "length": 10.0},
             {"id": "S2", "start": (10.0, 0.0), "end": (20.0, 0.0), "length": 10.0},
@@ -153,7 +134,6 @@ class TestUnionFindDanGraf(unittest.TestCase):
 
         self.assertEqual(len(komponen), 2)
 
-        # Cari komponen yang terhubung ke gardu
         aktif_comp_ids, aktif_segmen_ids = tandai_komponen_aktif(graf, komponen)
 
         self.assertEqual(len(aktif_comp_ids), 1)
@@ -162,12 +142,11 @@ class TestUnionFindDanGraf(unittest.TestCase):
         self.assertNotIn("S3", aktif_segmen_ids)
 
     def test_fallback_tanpa_gardu(self):
-        # Jika tidak ada gardu yang menyentuh, fallback ke komponen terbesar
         segmen = [
             {"id": "S1", "start": (0.0, 0.0), "end": (10.0, 0.0), "length": 10.0},
             {"id": "S2", "start": (100.0, 100.0), "end": (160.0, 100.0), "length": 60.0},
         ]
-        gardu = [] # Tidak ada gardu
+        gardu = []
 
         log_messages = []
         def catat_log(msg):
@@ -177,7 +156,6 @@ class TestUnionFindDanGraf(unittest.TestCase):
         komponen = cari_connected_components(graf)
         aktif_comp_ids, aktif_segmen_ids = tandai_komponen_aktif(graf, komponen, log_cb=catat_log)
 
-        # Komponen S2 (panjang 60) adalah komponen terbesar
         self.assertEqual(len(aktif_comp_ids), 1)
         self.assertIn("S2", aktif_segmen_ids)
         self.assertNotIn("S1", aktif_segmen_ids)
@@ -194,14 +172,12 @@ class TestUnionFindDanGraf(unittest.TestCase):
 
 
 class TestAdaptivitasLintasWilayah(unittest.TestCase):
-    """Pengujian inferensi CRS, ketahanan outlier, dan deteksi variasi skema antar wilayah."""
 
     def test_infer_authid_dan_ketahanan_outlier_koordinat(self):
         self.assertEqual(infer_authid_dari_bounds(116.1, 116.9, -1.9, -1.1), "EPSG:4326")
         self.assertEqual(infer_authid_dari_bounds(12878206.0, 13052403.0, -268204.0, -89090.0), "EPSG:3857")
         self.assertEqual(infer_authid_dari_bounds(500100.0, 520000.0, 9870000.0, 9890000.0), "EPSG:32750")
 
-        # 4 titik WGS84 + 1 outlier besar + titik (0, 0) harus tetap mendeteksi EPSG:4326 via median
         pts = [(0.0, 0.0), (116.2, -1.8), (116.3, -1.9), (116.4, -1.7), (12934000.0, -209000.0)]
         self.assertEqual(tebak_crs_dari_koordinat(pts), "EPSG:4326")
 
@@ -223,7 +199,6 @@ class TestAdaptivitasLintasWilayah(unittest.TestCase):
 
 
 class TestLisensiDanPembayaran(unittest.TestCase):
-    """Pengujian kuota gratis 5x, penguncian, validasi kode lisensi, dan aktivasi Pro."""
 
     def test_kuota_gratis_5_kali_lalu_terkunci_dan_buka_via_lisensi(self):
         mgr = ManajerLisensi(batas_gratis=BATAS_KUOTA_GRATIS)
@@ -261,12 +236,10 @@ class TestLisensiDanPembayaran(unittest.TestCase):
         self.assertEqual(mgr.sisa_kuota(), 0)
         self.assertFalse(mgr.boleh_jalankan())
 
-        # Berganti hari -> kuota pulih otomatis kembali ke 5
         hari[0] = "2026-12-09"
         self.assertEqual(mgr.sisa_kuota(), 5)
         self.assertTrue(mgr.boleh_jalankan())
 
-        # Uji batas dataset besar: ditolak di Free, diizinkan di Pro
         self.assertTrue(mgr.cek_batas_dataset(189, 1)[0])
         self.assertFalse(mgr.cek_batas_dataset(1200, 10)[0])
         self.assertFalse(mgr.cek_batas_dataset(100, 100)[0])
@@ -285,17 +258,14 @@ class TestLisensiDanPembayaran(unittest.TestCase):
         dev_b = "FFFF0000"
         self.assertEqual(len(ambil_id_perangkat()), 8)
 
-        # Kode Sandbox selalu berubah-ubah (nonce acak) dan valid pada perangkat A
         kode_1 = buat_kode_lisensi_perangkat(dev_a, mode="SBX")
         kode_2 = buat_kode_lisensi_perangkat(dev_a, mode="SBX")
         self.assertNotEqual(kode_1, kode_2)
         self.assertTrue(validasi_kode_lisensi(kode_1, device_id=dev_a)[0])
         self.assertTrue(validasi_kode_lisensi(kode_2, device_id=dev_a)[0])
 
-        # Ditolak di perangkat berbeda (B)
         self.assertFalse(validasi_kode_lisensi(kode_1, device_id=dev_b)[0])
 
-        # Aktivasi di perangkat A berhasil, tetapi ditolak di perangkat B
         mgr_a = ManajerLisensi(penyedia_device_id=lambda: dev_a)
         ok_a, _ = mgr_a.aktivasi_lisensi(kode_1)
         self.assertTrue(ok_a)
@@ -307,21 +277,18 @@ class TestLisensiDanPembayaran(unittest.TestCase):
         self.assertIn(dev_a, msg_b)
         self.assertFalse(mgr_b.is_pro())
 
-        # Simulasi salin file settings dari perangkat A ke perangkat B tetap tertolak
         mgr_b_clone = ManajerLisensi(
             settings=mgr_a.settings,
             penyedia_device_id=lambda: dev_b,
         )
         self.assertFalse(mgr_b_clone.is_pro())
 
-        # Kode Produksi HMAC juga dinamis & terikat 1 perangkat
         pro_1 = buat_kode_lisensi_perangkat(dev_a, mode="PRO")
         pro_2 = buat_kode_lisensi_perangkat(dev_a, mode="PRO")
         self.assertNotEqual(pro_1, pro_2)
         self.assertTrue(validasi_kode_lisensi(pro_1, device_id=dev_a)[0])
         self.assertFalse(validasi_kode_lisensi(pro_1, device_id=dev_b)[0])
 
-        # Pastikan halaman sukses-bayar.html tersedia dan bebas em-dash/secret
         root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
         sukses_path = os.path.join(root, "docs", "sukses-bayar.html")
         self.assertTrue(os.path.isfile(sukses_path))
@@ -333,7 +300,6 @@ class TestLisensiDanPembayaran(unittest.TestCase):
 
 
 class TestKeamananRahasiaDanEnv(unittest.TestCase):
-    """Memastikan .env terlindungi di .gitignore dan tidak ada API key bocor di kode."""
 
     def test_gitignore_memblokir_env_dan_file_rahasia(self):
         root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))

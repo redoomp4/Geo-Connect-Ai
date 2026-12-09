@@ -1,9 +1,3 @@
-"""Modul pembuatan usulan Saluran Luar Tegangan Rendah (SLTR) untuk APP anomali.
-
-Menentukan titik penyambungan terdekat HANYA ke segmen jaringan aktif (menyentuh Gardu).
-Menerapkan batas toleransi maksimum `app_usulan_maks_m` (default 50 meter).
-"""
-
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 try:
@@ -41,7 +35,6 @@ from .validator import (
 
 
 class HasilUsulanSLTR:
-    """Hasil pembentukan garis SLTR usulan untuk APP anomali."""
 
     def __init__(self):
         self.layer_hasil: Optional[Any] = None
@@ -60,7 +53,6 @@ def buat_sltr_usulan(
     daftar_sltr_asli: Optional[List[Any]] = None,
     field_id_sltr: Optional[str] = None,
 ) -> HasilUsulanSLTR:
-    """Membuat garis SLTR Usulan dari APP berstatus TIDAK ADA ke jaringan aktif terdekat."""
     hasil = HasilUsulanSLTR()
     auth_id = crs.authid() if (crs and hasattr(crs, "authid")) else "EPSG:32750"
 

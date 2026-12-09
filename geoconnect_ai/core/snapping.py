@@ -1,10 +1,3 @@
-"""Modul auto-snapping non-destruktif segmen JTR ke Gardu distribusi.
-
-Menggeser vertex ujung JTR langsung ke koordinat Gardu jika jarak <= toleransi_m,
-menjaga jangkar Tiang/SLTR tetap tersambung, dan membuat jalur baru jika Gardu
-berada di samping lintasan JTR yang jalurnya belum terhubung.
-"""
-
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -58,7 +51,6 @@ _NILAI_ABAI_RELASI = {
 
 
 def _ekstrak_kumpulan_kode_gardu(fitur: Any, id_fallback: Any = None) -> frozenset:
-    """Mengambil himpunan kode Gardu ternormalisasi lintas beragam skema dataset."""
     kandidat_teks: List[Tuple[str, str]] = []
     if hasattr(fitur, "fields") and hasattr(fitur, "attribute"):
         for f in fitur.fields():
@@ -100,7 +92,6 @@ def _perkaya_kode_spasial(
     daftar_referensi: Optional[List[Any]],
     radius_m: float = 35.0,
 ) -> None:
-    """Memperkaya entri yang belum memiliki kode Gardu dengan cross-check referensi spasial."""
     if not daftar_target or not daftar_referensi or QgsSpatialIndex is None or QgsGeometry is None:
         return
     ref_items: List[Tuple[Any, frozenset]] = []
@@ -140,14 +131,12 @@ def _perkaya_kode_spasial(
 
 
 def _jarak_2d(p1: Any, p2: Any) -> float:
-    """Menghitung jarak Euclidean 2D antara dua titik."""
     if hasattr(p1, "distance"):
         return float(p1.distance(p2))
     return float(((p1.x() - p2.x()) ** 2 + (p1.y() - p2.y()) ** 2) ** 0.5)
 
 
 class HasilSnapping:
-    """Hasil pemrosesan auto-snapping JTR ke Gardu."""
 
     def __init__(self):
         self.layer_hasil: Optional[Any] = None
@@ -167,17 +156,6 @@ def auto_snap_jtr_ke_gardu(
     titik_jangkar: Optional[List[Any]] = None,
     epsilon_jangkar_m: float = 0.05,
 ) -> HasilSnapping:
-    """Melakukan auto-snapping JTR ke Gardu distribusi terdekat secara presisi.
-
-    Tahap 1: Menarik ujung JTR dalam `toleransi_m` langsung ke koordinat Gardu (`GESER`)
-    agar tidak membelok di satu titik tumpu, sambil mengutamakan Gardu dengan kode
-    feeder yang cocok bila ada lebih dari satu kandidat.
-    Tahap 2: Menambahkan satu jalur penghubung tunggal (`SAMBUNG_TIANG`) hanya jika
-    titik jangkar Tiang/SLTR di ujung asal menjadi terlepas dari JTR.
-    Tahap 3: Bagi Gardu yang jalurnya masih kosong (mis. bersebelahan dengan tengah
-    segmen JTR), menarik jalur baru (`GARIS_BARU_GARDU`) dari Gardu ke titik tap
-    tegak lurus pada lintasan JTR terdekat dan menyisipkan vertex sambungan.
-    """
     hasil = HasilSnapping()
     auth_id = crs.authid() if (crs and hasattr(crs, "authid")) else "EPSG:32750"
 
@@ -284,7 +262,6 @@ def auto_snap_jtr_ke_gardu(
             ))
         return feat, geom_line
 
-    # Praindeks geometri asal JTR untuk mendeteksi lintasan menerus & pola cabang-V
     parsed_asal: List[Dict[str, Any]] = []
     index_jtr_asal = QgsSpatialIndex() if QgsSpatialIndex else None
     for idx_j, jtr_obj in enumerate(daftar_jtr):
@@ -335,12 +312,10 @@ def auto_snap_jtr_ke_gardu(
         pt_gardu: Any,
         d_ujung_g: float,
     ) -> bool:
-        """Cegah GESER jika menarik ujung membuat garis V sejajar lintasan JTR atau menekuk balik."""
         if QgsGeometry is None or QgsPointXY is None:
             return False
         g_diri = parsed_asal[self_idx]["geom"]
         pts_diri = parsed_asal[self_idx]["pts"]
-        # 1. Jika badan segmen (>= 3 simpul) melintas lebih dekat ke Gardu daripada ujungnya
         if len(pts_diri) >= 3 and g_diri is not None and hasattr(g_diri, "closestSegmentWithContext"):
             d_sq_b, pt_b, _, _ = g_diri.closestSegmentWithContext(pt_gardu)
             if d_sq_b >= 0:
@@ -365,7 +340,6 @@ def auto_snap_jtr_ke_gardu(
                 ):
                     return True
 
-        # 2. Jika menarik ujung ke samping membuat simpangan V > 1.5m di atas jalur JTR lain yang menerus
         if pt_sebelahnya is None:
             return False
         seg_bent = QgsGeometry.fromPolylineXY([
@@ -407,12 +381,10 @@ def auto_snap_jtr_ke_gardu(
         return False
 
     daftar_fitur_baru: List[Any] = []
-    # Simpan referensi paralel (fitur, pts_line, geom, fitur_asal, log_idx) untuk Fase 2 & 3
     entri_jtr: List[Dict[str, Any]] = []
     gardu_tersambung = set()
     jangkar_terlepas: List[Tuple[Any, Any, Any, Any]] = []
 
-    # --- FASE 1: Direct endpoint snapping ke koordinat Gardu ---
     for idx_parsed, item_asal in enumerate(parsed_asal):
         idx_jtr = idx_parsed + 1
         jtr = item_asal["jtr"]
@@ -424,8 +396,6 @@ def auto_snap_jtr_ke_gardu(
         jarak_snap_terpilih = 0.0
         metode_snap = ""
 
-        # Evaluasi kandidat kedua ujung terlebih dahulu untuk mencegah kedua ujung
-        # segmen pendek kolaps ke satu koordinat Gardu yang sama.
         kandidat_ujung: Dict[int, Optional[Tuple[Any, float, Any]]] = {}
         for idx_ujung in (0, -1):
             pt_ujung = pts_baru[idx_ujung]
@@ -492,7 +462,6 @@ def auto_snap_jtr_ke_gardu(
                 (terdekat_fid, min_jarak, pt_ujung_asal) if terdekat_fid is not None else None
             )
 
-        # Jaga agar segmen pendek tidak membuat kedua ujung jatuh ke titik Gardu yang sama
         k0 = kandidat_ujung.get(0)
         k1 = kandidat_ujung.get(-1)
         if k0 is not None and k1 is not None:
@@ -559,7 +528,6 @@ def auto_snap_jtr_ke_gardu(
             "log_idx": log_idx,
         })
 
-    # Indeks spasial JTR hasil Fase 1 untuk Fase 2 & Fase 3
     index_jtr_aktif = QgsSpatialIndex() if QgsSpatialIndex else None
     if index_jtr_aktif is not None:
         for idx_e, item in enumerate(entri_jtr, start=1):
@@ -587,7 +555,6 @@ def auto_snap_jtr_ke_gardu(
 
     next_fid = len(daftar_jtr) + 1
 
-    # --- FASE 2: Satu garis penghubung tunggal untuk titik jangkar Tiang/SLTR yang terlepas ---
     jangkar_unik_per_gardu: Dict[Any, List[Tuple[Any, Any, Any]]] = {}
     for g_fid, pt_anchor, fitur_asal, jid_asal in jangkar_terlepas:
         daftar_ada = jangkar_unik_per_gardu.setdefault(g_fid, [])
@@ -642,10 +609,7 @@ def auto_snap_jtr_ke_gardu(
                 f_idx.setId(len(entri_jtr))
                 index_jtr_aktif.addFeature(f_idx)
 
-    # --- FASE 3: Gardu tanpa jalur tersambung & penuntasan jalur terpotong di Gardu ---
     if toleransi_m > 0 and entri_jtr:
-        # Bangun Union-Find keterhubungan entri_jtr agar segmen yang berhenti di Gardu
-        # otomatis terhubung ke lintasan JTR terdekat setelah Gardu.
         n_entri = len(entri_jtr)
         parent_e = list(range(n_entri))
 
@@ -714,7 +678,6 @@ def auto_snap_jtr_ke_gardu(
             g_kodes = dict_gardu_kode.get(g_fid, frozenset())
 
             for e_idx, item in kandidat_entri:
-                # Jika Gardu sudah terhubung ke suatu komponen, hanya cari komponen lain yang terputus
                 if not gardu_kosong and _find_e(e_idx) in comps_di_gardu:
                     continue
                 g_line = item["geom"]
@@ -748,7 +711,6 @@ def auto_snap_jtr_ke_gardu(
 
             item_target = entri_jtr[best_idx]
             pts_target = item_target["pts"]
-            # Sisipkan vertex tap pada segmen JTR agar T-junction tersambung di graf jaringan
             indeks_sisip = max(1, min(best_next_v, len(pts_target)))
             sudah_ada_vertex = (
                 _jarak_2d(pts_target[indeks_sisip - 1], best_pt_tap) <= 1e-4
@@ -814,14 +776,6 @@ def rapatkan_celah_jtr(
     toleransi_rapat_kode_m: float = 0.0,
     daftar_referensi_kode: Optional[List[Any]] = None,
 ) -> int:
-    """Menyambungkan celah putus antar segmen JTR langsung di dalam layer `JTR Final`.
-
-    - Ujung bebas JTR yang berjarak <= `snap_langsung_m` langsung digeser menempel
-      ke segmen tetangga dan menyisipkan vertex T-junction.
-    - Ujung bebas hingga `toleransi_rapat_m` ke komponen terputus disambung langsung.
-    - Jika `toleransi_rapat_kode_m > toleransi_rapat_m`, komponen JTR yang memiliki
-      kode Gardu cocok (cross-check atribut & spasial) turut disambungkan.
-    """
     if (
         layer_jtr is None
         or QgsPointXY is None
@@ -862,7 +816,6 @@ def rapatkan_celah_jtr(
     if daftar_referensi_kode:
         _perkaya_kode_spasial(entri, daftar_referensi_kode, radius_m=35.0)
 
-    # Titik Gardu sebagai titik jangkar (jangan geser ujung yang menempel Gardu)
     gardu_pts: List[Any] = []
     for fg in (daftar_gardu or []):
         gg = fg.geometry() if hasattr(fg, "geometry") else None
@@ -875,7 +828,6 @@ def rapatkan_celah_jtr(
     def _di_gardu(pt: Any, tol_g: float = 0.5) -> bool:
         return any(_jarak_2d(pt, pg) <= tol_g for pg in gardu_pts)
 
-    # Union-Find antar segmen yang sudah saling terhubung (berbagi simpul atau jarak <= 0.15m)
     parent = list(range(n))
 
     def _find(x: int) -> int:
@@ -889,7 +841,6 @@ def rapatkan_celah_jtr(
         if ra != rb:
             parent[rb] = ra
 
-    # Hitung koneksi simpul awal (toleransi 0.15m) & bangun indeks spasial
     eps_node = 0.15
     grid_v: Dict[Tuple[int, int], List[Tuple[int, Any]]] = {}
     for idx_e, item in enumerate(entri):
@@ -994,7 +945,6 @@ def rapatkan_celah_jtr(
                     item_j["geom"] = QgsGeometry.fromPolylineXY(pts_j)
                     item_j["diubah"] = True
 
-            # Celah sempit (<= 3.5 m): sambung tanpa memiringkan badan segmen utama
             if best_d <= tol_snap and _jarak_2d(pt_lawan, best_tap) > 0.5:
                 if best_d <= 0.35:
                     pts_i[pos_idx] = QgsPointXY(best_tap.x(), best_tap.y())
@@ -1007,7 +957,6 @@ def rapatkan_celah_jtr(
                 _sisip_di_target()
                 _union(i_e, best_j)
                 jumlah_rapat += 1
-            # Celah agak lebar (<= 12 m) pada komponen JTR yang terputus: sambung garis langsung di JTR Final
             elif _find(i_e) != _find(best_j) and QgsFeature is not None:
                 nf = QgsFeature(fields_lyr)
                 nf.setGeometry(QgsGeometry.fromPolylineXY([
@@ -1133,12 +1082,6 @@ def sambung_komponen_jauh_ke_gardu(
     daftar_tiang: Optional[List[Any]] = None,
     daftar_app: Optional[List[Any]] = None,
 ) -> int:
-    """Menyambungkan Gardu tanpa jalur JTR atau komponen JTR terisolasi yang jaraknya jauh.
-
-    Tahap penyelamatan ini memadukan pencocokan kode Gardu lintas skema + cross-check
-    spasial dari Tiang/APP di sekitar serta merutekan melewati Tiang TR perantara
-    pada koridor garis apabila tersedia.
-    """
     if (
         layer_jtr is None
         or not daftar_gardu
@@ -1214,7 +1157,6 @@ def sambung_komponen_jauh_ke_gardu(
             fi.setGeometry(item["geom"])
             idx_seg.addFeature(fi)
 
-    # Union-Find komponen JTR (toleransi sentuh 0.25m)
     parent = list(range(n_seg))
 
     def _find(x: int) -> int:
@@ -1334,7 +1276,6 @@ def sambung_komponen_jauh_ke_gardu(
         comp_punya_gardu.add(_find(s_idx))
         jumlah_tersambung += 1
 
-    # Tahap A: Gardu yang sama sekali belum punya jalur JTR
     for gi_idx, ginfo in enumerate(gardu_info):
         if gardu_punya_jtr[gi_idx]:
             continue
@@ -1366,7 +1307,6 @@ def sambung_komponen_jauh_ke_gardu(
             d, s_idx, pt_tap, nv = pilihan
             _tambah_tap_jauh(s_idx, gi_idx, pt_tap, nv, d, "JTR_JAUH")
 
-    # Tahap B: Komponen JTR terisolasi yang belum menyentuh Gardu manapun
     comp_members: Dict[int, List[int]] = {}
     for s_idx in range(n_seg):
         comp_members.setdefault(_find(s_idx), []).append(s_idx)

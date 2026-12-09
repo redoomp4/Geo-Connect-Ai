@@ -1,9 +1,3 @@
-"""Modul ekspor layer hasil analisis GeoConnect-AI ke berbagai format GIS.
-
-Mendukung GeoPackage (.gpkg), ESRI Shapefile (.shp), GeoJSON (.geojson),
-dan File Geodatabase (.gdb) dengan verifikasi runtime kemampuan tulis driver GDAL.
-"""
-
 import os
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -32,11 +26,6 @@ FORMAT_DRIVERS = {
 
 
 def cek_dukungan_tulis_gdb() -> Tuple[bool, str]:
-    """Memeriksa apakah driver OpenFileGDB pada GDAL saat ini mendukung penulisan.
-
-    Returns:
-        Tuple[bool, str]: (Dukungan tulis True/False, Pesan status).
-    """
     if gdal is None:
         return False, "GDAL tidak dapat dimuat."
 
@@ -48,7 +37,6 @@ def cek_dukungan_tulis_gdb() -> Tuple[bool, str]:
             "Disarankan menggunakan format GeoPackage (.gpkg).",
         )
 
-    # Cek kemampuan pembuatan dataset (DCAP_CREATE)
     dcap_create = driver.GetMetadataItem(gdal.DCAP_CREATE)
     if dcap_create == "YES":
         return True, "Driver OpenFileGDB mendukung operasi penulisan."
@@ -66,17 +54,6 @@ def ekspor_layer(
     format_nama: str = "GPKG",
     crs_target: Optional[Any] = None,
 ) -> Tuple[bool, str]:
-    """Mengekspor layer QgsVectorLayer ke file pada format yang dipilih.
-
-    Args:
-        layer: Layer vektor sumber yang akan diekspor.
-        output_path: Path file tujuan lengkap.
-        format_nama: 'GPKG', 'SHP', 'GEOJSON', atau 'GDB'.
-        crs_target: CRS target ekspor opsional (default CRS asli layer).
-
-    Returns:
-        Tuple[bool, str]: (Sukses True/False, Pesan status / error).
-    """
     if layer is None or not hasattr(layer, "isValid") or not layer.isValid():
         return False, "Layer sumber tidak valid atau kosong."
 
@@ -89,13 +66,11 @@ def ekspor_layer(
 
     driver_name, default_ext = FORMAT_DRIVERS[fmt_key]
 
-    # Validasi khusus GDB
     if fmt_key == "GDB":
         bisa_gdb, pesan_gdb = cek_dukungan_tulis_gdb()
         if not bisa_gdb:
             return False, pesan_gdb
 
-    # Pastikan folder tujuan ada
     parent_dir = os.path.dirname(os.path.abspath(output_path))
     if parent_dir:
         os.makedirs(parent_dir, exist_ok=True)
@@ -112,7 +87,6 @@ def ekspor_layer(
         if transform_context is not None:
             options.transformContext = transform_context
 
-        # Untuk GPKG multi-layer atau single file
         if fmt_key == "GPKG" and os.path.exists(output_path):
             action_val = getattr(
                 getattr(QgsVectorFileWriter, "ActionOnExistingFile", None),
@@ -142,7 +116,6 @@ def ekspor_layer(
         return False, f"Gagal mengekspor layer: {err_msg} (Kode: {err_code})"
 
     except Exception as e:
-        # Fallback kompatibilitas QGIS versi lama
         try:
             options_v2 = QgsVectorFileWriter.SaveVectorOptions()
             options_v2.driverName = driver_name
@@ -167,14 +140,6 @@ def ekspor_semua_hasil(
     format_nama: str = "GPKG",
     crs_target: Optional[Any] = None,
 ) -> Dict[str, Tuple[bool, str]]:
-    """Mengekspor seluruh layer hasil analisis (4 layer) ke lokasi target.
-
-    Untuk GPKG atau GDB, keempat layer dapat dimasukkan ke satu kontainer database.
-    Untuk Shapefile atau GeoJSON, tiap layer ditulis ke file terpisah di dalam folder.
-
-    Returns:
-        Dict[str, Tuple[bool, str]]: Hasil ekspor per layer.
-    """
     hasil_ekspor = {}
     daftar_layer = [
         ("JTR_Final", hasil_pipeline.layer_jtr_snapped),
@@ -187,7 +152,6 @@ def ekspor_semua_hasil(
     fmt_key = format_nama.upper()
     _, ext = FORMAT_DRIVERS.get(fmt_key, ("GPKG", ".gpkg"))
 
-    # Jika kontainer GPKG tunggal
     if fmt_key == "GPKG" and folder_atau_file.lower().endswith(".gpkg"):
         gpkg_path = folder_atau_file
         for nama, lyr in daftar_layer:
@@ -196,7 +160,6 @@ def ekspor_semua_hasil(
                 hasil_ekspor[nama] = (sukses, msg)
         return hasil_ekspor
 
-    # Jika kontainer GDB tunggal
     if fmt_key == "GDB" and folder_atau_file.lower().endswith(".gdb"):
         gdb_path = folder_atau_file
         for nama, lyr in daftar_layer:
@@ -205,7 +168,6 @@ def ekspor_semua_hasil(
                 hasil_ekspor[nama] = (sukses, msg)
         return hasil_ekspor
 
-    # Folder tujuan untuk file individual
     folder_tujuan = folder_atau_file
     os.makedirs(folder_tujuan, exist_ok=True)
 
@@ -223,16 +185,6 @@ def simpan_dan_muat_permanen_gpkg(
     gpkg_path: str,
     crs_target: Optional[Any] = None,
 ) -> Tuple[Dict[str, Any], Optional[str]]:
-    """Menyimpan layer memory ke berkas GeoPackage permanen lalu memuatnya kembali sebagai layer OGR.
-
-    Args:
-        daftar_entri: Daftar tuple `(kunci, nama_tabel, nama_tampil, layer_mem, fungsi_style)`.
-        gpkg_path: Path tujuan berkas `.gpkg`.
-        crs_target: CRS opsional untuk transformasi saat penulisan.
-
-    Returns:
-        Tuple `(peta_layer_ogr, pesan_error)`: `peta_layer_ogr` memetakan `kunci -> QgsVectorLayer("ogr")`.
-    """
     if QgsVectorFileWriter is None or QgsVectorLayer is None:
         return {}, "QgsVectorFileWriter atau QgsVectorLayer tidak tersedia."
 
@@ -249,7 +201,6 @@ def simpan_dan_muat_permanen_gpkg(
     if parent_dir:
         os.makedirs(parent_dir, exist_ok=True)
 
-    # Hapus berkas GPKG lama dengan nama sama agar tabel bersih dan tidak gagal overwrite
     for ext_samping in ("", "-wal", "-shm"):
         p_hapus = abs_gpkg + ext_samping
         if os.path.exists(p_hapus):

@@ -1,11 +1,3 @@
-"""Kalibrasi statistik & pelatihan model Machine Learning Link-Prediction SLTR.
-
-Mengekstrak parameter statistik jaringan SLTR eksisting PLN serta melatih
-model Supervised Machine Learning (Logistic Regression L2-Regularized)
-dari dataset File Geodatabase (`.gdb` / `.gdb.zip`) via `--gdb <path>`,
-lalu menyimpan bobot dan metrik evaluasinya ke `geoconnect_ai/core/sltr_params.json`.
-"""
-
 import json
 import math
 import os
@@ -23,7 +15,6 @@ ogr.UseExceptions()
 
 
 def hitung_persentil(data_sorted, p):
-    """Menghitung persentil ke-p (0-100) dari list yang sudah terurut."""
     if not data_sorted:
         return 0.0
     k = (len(data_sorted) - 1) * (p / 100.0)
@@ -52,7 +43,6 @@ def _cos_arah(p_prev, p_curr, p_next):
 
 
 def _ekstrak_ujung_garis(geom):
-    """Mengekstrak titik awal & akhir dari LineString atau MultiLineString."""
     if geom is None or geom.IsEmpty():
         return None
     if geom.GetGeometryCount() > 0:
@@ -66,7 +56,6 @@ def _ekstrak_ujung_garis(geom):
 
 
 def _ekstrak_titik_xy(geom):
-    """Mengekstrak koordinat (x, y) dari Point atau MultiPoint."""
     if geom is None or geom.IsEmpty():
         return None
     if geom.GetGeometryCount() > 0:
@@ -76,7 +65,6 @@ def _ekstrak_titik_xy(geom):
 
 
 def _abaikan_kolom_kecuali(lyr, keep_fields, ignore_geom=False):
-    """Mempercepat pembacaan OpenFileGDB 20x dengan mengabaikan kolom atribut (dan geometri bila perlu)."""
     if lyr is None or not lyr.TestCapability(ogr.OLCIgnoreFields):
         return
     keep_low = {k.lower() for k in keep_fields}
@@ -93,14 +81,12 @@ def _abaikan_kolom_kecuali(lyr, keep_fields, ignore_geom=False):
 
 
 def _prefix_wilayah(kode_gardu):
-    """Mengekstrak awalan kode wilayah/penyulang 2-4 huruf dari kode gardu (mis. 'GD', 'PL', 'TR')."""
     s = re.sub(r"^GD\s+", "", str(kode_gardu or "").strip().upper())
     m = re.match(r"^([A-Z]{2,4})", s)
     return m.group(1) if m else "LAINNYA"
 
 
 def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_target=45):
-    """Melatih model Logistic Regression Link-Prediction dengan Stratified Multi-Region Sampling dari GDB."""
     ds = ogr.Open(open_gdb_path)
     if ds is None:
         raise RuntimeError(f"Gagal membuka GDB untuk pelatihan ML: {open_gdb_path}")
@@ -112,7 +98,6 @@ def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_tar
     _abaikan_kolom_kecuali(lyr_app, {"KODE_GARDU", "TIANG_TR", "DERET_PELANGGAN"})
     _abaikan_kolom_kecuali(lyr_tiang, set())
 
-    # 1a. Strided FID seek O(1) melintasi seluruh rentang dataset agar seluruh wilayah terjangkau < 0.5s
     total_s = lyr_sltr.GetFeatureCount()
     idx_s_kg = lyr_sltr.GetLayerDefn().GetFieldIndex("KODE_GARDU")
     count_by_gardu = defaultdict(int)
@@ -125,7 +110,6 @@ def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_tar
         if gardu:
             count_by_gardu[gardu] += 1
 
-    # Ambil gardu representatif secara round-robin lintas seluruh awalan wilayah
     buckets_wilayah = defaultdict(list)
     for g, cnt in count_by_gardu.items():
         if cnt >= 2:
@@ -156,7 +140,6 @@ def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_tar
     gardu_set = set(gardu_terpilih)
     print(f"Terpilih {len(gardu_terpilih)} gardu lintas {len({_prefix_wilayah(g) for g in gardu_terpilih})} awalan wilayah.", flush=True)
 
-    # 1b. Aktifkan lagi geometri SLTR, ekstrak hanya untuk gardu terpilih dengan indeks integer
     lyr_sltr.SetIgnoredFields([])
     _abaikan_kolom_kecuali(lyr_sltr, {"KODE_GARDU"}, ignore_geom=False)
     idx_s_kg = lyr_sltr.GetLayerDefn().GetFieldIndex("KODE_GARDU")
@@ -185,7 +168,6 @@ def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_tar
                     bb[3] = max(bb[3], maxy)
         feat = lyr_sltr.GetNextFeature()
 
-    # 2. Ambil APP pada gardu terpilih dengan indeks kolom integer O(1) lookup
     all_bb = [gardu_bbox[g] for g in gardu_terpilih if g in gardu_bbox]
     g_minx = min(b[0] for b in all_bb) - 100.0
     g_miny = min(b[1] for b in all_bb) - 100.0
@@ -218,7 +200,6 @@ def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_tar
                 })
         feat_a = lyr_app.GetNextFeature()
 
-    # 3. Ambil koordinat tiang via full stream + bbox check (menghindari bug indeks spasial .spx rusak)
     tiang_pts = []
     if lyr_tiang is not None:
         lyr_tiang.SetSpatialFilter(None)
@@ -232,7 +213,6 @@ def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_tar
 
     ds = None
 
-    # Grid spasial 20m untuk mencari tiang sumber terdekat secara cepat O(1)
     tiang_grid = defaultdict(list)
     for pt in tiang_pts:
         tiang_grid[(int(pt[0] // 50.0), int(pt[1] // 50.0))].append(pt)
@@ -248,7 +228,6 @@ def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_tar
                         best = d
         return best if best < float("inf") else 35.0
 
-    # 4. Ekstraksi sampel positif & negatif per gardu menggunakan spatial grid 5m
     dataset = []
     rng = random.Random(42)
 
@@ -310,7 +289,6 @@ def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_tar
                     skor_attr = 0.5
             dataset.append((_buat_fitur(pt_u, pt_v, p_prev_u, skor_attr), 1, wilayah_g))
 
-        # Sampel negatif keras & acak dalam gardu yang sama
         for u_idx, _, v_idx in true_edges:
             if u_idx is None:
                 continue
@@ -340,7 +318,6 @@ def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_tar
     train_data = dataset[:split_idx]
     val_data = dataset[split_idx:]
 
-    # 5. Pelatihan L2-Regularized Logistic Regression
     weights = [0.0, 0.0, 0.0, 0.0]
     bias = 0.0
     lr = 0.6
@@ -361,7 +338,6 @@ def latih_model_ml_link_gdb(open_gdb_path, params_statistik=None, maks_gardu_tar
             weights[j] -= lr * ((dw[j] / n_train) + l2 * weights[j])
         bias -= lr * (db / n_train)
 
-    # 6. Evaluasi validasi 20% secara global & per awalan wilayah
     tp = fp = tn = fn = 0
     stat_wilayah = defaultdict(lambda: [0, 0, 0, 0])
     for x, y, w_pref in val_data:
@@ -548,7 +524,6 @@ def jalankan_kalibrasi(
                 },
             }
 
-        # Latih model Supervised ML langsung dari sampel fitur GDB
         params["model_ml"] = latih_model_ml_link_gdb(open_path, params_statistik=params)
     finally:
         if temp_dir and os.path.exists(temp_dir):

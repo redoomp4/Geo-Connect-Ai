@@ -88,7 +88,6 @@ img {
   padding-right: var(--page-margin);
 }
 
-/* Header & Navigasi Responsif */
 .site-header {
   border-bottom: 1px solid var(--hairline);
   background-color: var(--ground);
@@ -199,7 +198,6 @@ img {
   }
 }
 
-/* Tombol & Kontrol */
 .btn-primary,
 .btn-secondary,
 .btn-dark {
@@ -256,7 +254,6 @@ img {
   padding: 8px 18px;
 }
 
-/* Bagian Konten Utama */
 main {
   flex: 1 0 auto;
 }
@@ -282,7 +279,6 @@ main {
   color: var(--inverse-text);
 }
 
-/* Hero Pembuka Split */
 .hero-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -391,7 +387,6 @@ h1 {
   background-color: var(--ground);
 }
 
-/* Heading Section & Ritme Konten */
 .section-head {
   max-width: 680px;
   margin-bottom: clamp(28px, 4vw, 44px);
@@ -419,7 +414,6 @@ h2 {
   margin-top: 18px;
 }
 
-/* Baris Bukti Peta Asli (Bergantian Teks/Gambar di Desktop) */
 .showcase-list {
   display: flex;
   flex-direction: column;
@@ -472,7 +466,6 @@ h2 {
   display: inline-block;
 }
 
-/* Paket Harga Asli (2 Paket Faktual, bukan 3 Kolom Default) */
 .plans-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -534,7 +527,6 @@ h2 {
   margin-top: 8px;
 }
 
-/* Bagian Arsitektur API & Verifikasi Interaktif */
 .api-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -593,7 +585,6 @@ h2 {
   color: var(--text-secondary);
 }
 
-/* Panel Form / Verifikasi / Penerbitan Lisensi */
 .panel-card {
   background-color: var(--ground);
   border: 1px solid var(--control-border);
@@ -734,7 +725,6 @@ h2 {
   color: var(--text-muted);
 }
 
-/* Langkah Pemasangan */
 .steps-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -869,7 +859,6 @@ h2 {
   white-space: nowrap;
 }
 
-/* Halaman Sukses Pembayaran */
 .status-pill {
   display: inline-block;
   padding: 4px 10px;
@@ -921,7 +910,6 @@ h2 {
   word-break: break-word;
 }
 
-/* Closing Banner & Footer */
 .closing-inner {
   display: flex;
   flex-direction: column;
@@ -992,7 +980,6 @@ h2 {
   text-decoration: underline;
 }
 
-/* Bagian Video Tutorial YouTube */
 .tutorial-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -1097,7 +1084,6 @@ h2 {
   font-weight: 600;
 }
 
-/* Akordeon FAQ Aksesibel */
 .faq-list {
   display: flex;
   flex-direction: column;
@@ -1164,7 +1150,6 @@ h2 {
   color: var(--text-primary);
 }
 
-/* Animasi Halus Zoom-Out Settle & Fade */
 @keyframes heroSettleIn {
   from {
     opacity: 0;

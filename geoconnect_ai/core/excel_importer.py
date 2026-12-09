@@ -1,13 +1,3 @@
-"""Modul impor koordinat Excel (.xlsx/.xls) & CSV menjadi layer GIS bersimbol PLN.
-
-Mendukung dua pola utama data PLN di lapangan:
-1. Format ekspor SINCAL multi-sheet (`Node`, `Line`, `TwoWindingTransformer`, `Load`),
-   seperti `GD001.xlsx` -> otomatis membentuk 5 layer bersimbol (Gardu, APP, Tiang, JTR, SLTR).
-2. Format tabel koordinat tim lapangan / ekspor MASTER (satu sheet atau banyak sheet)
-   dengan deteksi kolom koordinat (LAT/LONG/X/Y/WKT), pemisahan jenis aset
-   (Gardu, Tiang, APP, JTR, SLTR), dan penerapan simbol PLN otomatis.
-"""
-
 import csv
 import math
 import os
@@ -42,7 +32,6 @@ from .validator import buat_field_qgis, tambah_fitur_memori_aman
 
 
 def parse_angka_koordinat(val: Any) -> Optional[float]:
-    """Mengonversi nilai koordinat Excel/CSV (termasuk koma desimal lokal) menjadi float valid."""
     if val is None or isinstance(val, bool):
         return None
     if isinstance(val, (int, float)):
@@ -70,7 +59,6 @@ def parse_angka_koordinat(val: Any) -> Optional[float]:
 
 
 def _normalisasi_headers(raw_headers: Tuple[Any, ...]) -> List[str]:
-    """Menormalisasi header tabel menjadi daftar nama kolom unik yang rapi."""
     hasil: List[str] = []
     terpakai = set()
     for idx, h in enumerate(raw_headers, start=1):
@@ -86,7 +74,6 @@ def _normalisasi_headers(raw_headers: Tuple[Any, ...]) -> List[str]:
 
 
 def baca_sheets_excel_csv(file_path: str) -> Dict[str, Tuple[List[str], List[Tuple[Any, ...]]]]:
-    """Membaca semua sheet dari berkas Excel (.xlsx/.xlsm), CSV, atau sub-layer OGR (.gdb/.gpkg)."""
     ext = os.path.splitext(file_path)[1].lower()
     hasil: Dict[str, Tuple[List[str], List[Tuple[Any, ...]]]] = {}
 
@@ -183,7 +170,6 @@ def baca_sheets_excel_csv(file_path: str) -> Dict[str, Tuple[List[str], List[Tup
 
 
 def deteksi_kolom_koordinat(headers: List[str]) -> Dict[str, Optional[str]]:
-    """Mendeteksi kolom X/Bujur, Y/Lintang, awal-akhir garis, jenis aset, dan WKT."""
     norm_map: Dict[str, str] = {}
     for h in headers:
         norm = re.sub(r"[^a-z0-9]", "", h.lower())
@@ -209,7 +195,6 @@ def deteksi_kolom_koordinat(headers: List[str]) -> Dict[str, Optional[str]]:
 
 
 def tebak_crs_dari_koordinat(pasangan_xy: List[Tuple[float, float]]) -> str:
-    """Menebak kode EPSG dari nilai median koordinat agar tahan terhadap outlier baris."""
     valid_xy = [(abs(x), abs(y)) for x, y in pasangan_xy if abs(x) > 1e-6 or abs(y) > 1e-6]
     if not valid_xy:
         return "EPSG:4326"
@@ -225,7 +210,6 @@ def tebak_crs_dari_koordinat(pasangan_xy: List[Tuple[float, float]]) -> str:
 
 
 def deteksi_peran_dari_teks(teks: str) -> Optional[str]:
-    """Mengklasifikasikan teks nama sheet/kolom menjadi GARDU, TIANG, APP, JTR, atau SLTR."""
     t = (teks or "").strip().lower()
     if not t:
         return None
@@ -243,7 +227,6 @@ def deteksi_peran_dari_teks(teks: str) -> Optional[str]:
 
 
 def deteksi_peran_dari_kolom_master(headers: List[str]) -> Optional[str]:
-    """Mendeteksi peran aset PLN dari ciri khas kolom ekspor MASTER FileGDB."""
     cols = {re.sub(r"[^a-z0-9]", "", h.lower()) for h in headers}
     if "idpelanggan" in cols and ("kwhserialnum" in cols or "deretpelanggan" in cols):
         return "APP"
@@ -259,7 +242,6 @@ def deteksi_peran_dari_kolom_master(headers: List[str]) -> Optional[str]:
 
 
 def is_format_sincal(sheets: Dict[str, Tuple[List[str], List[Tuple[Any, ...]]]]) -> bool:
-    """Memeriksa apakah workbook Excel merupakan format multi-sheet SINCAL (seperti GD001.xlsx)."""
     low_map = {k.lower(): v for k, v in sheets.items()}
     if "node" not in low_map or "line" not in low_map:
         return False
@@ -275,7 +257,6 @@ def is_format_sincal(sheets: Dict[str, Tuple[List[str], List[Tuple[Any, ...]]]])
 
 
 def _buat_qgs_fields_dari_kolom(headers: List[str], tipe_kolom: Optional[Dict[str, Any]] = None) -> Any:
-    """Membuat QgsFields dari daftar header tabel dengan kolom teks tanpa batas panjang."""
     fields = QgsFields()
     str_t = QVariant.String if QVariant else 10
     dbl_t = QVariant.Double if QVariant else 6
@@ -318,7 +299,6 @@ def _infer_tipe_kolom(headers: List[str], rows: List[Tuple[Any, ...]]) -> Dict[s
         if not vals:
             hasil[h] = str_t
             continue
-        # Kolom identifier PLN harus tetap String agar angka panjang (IDPELANGGAN 12 digit) tidak hilang
         h_low = re.sub(r"[^a-z0-9]", "", h.lower())
         if any(k in h_low for k in ("idpel", "kode", "assetnum", "serial", "tujd", "globalid", "gid", "name", "node")):
             hasil[h] = str_t
@@ -342,7 +322,6 @@ def _buat_memory_layer_tabel(
     rows_dengan_geom: List[Tuple[Tuple[Any, ...], Any]],
     peran: str,
 ) -> Any:
-    """Membuat QgsVectorLayer memory lengkap dengan skema atribut & simbol PLN."""
     if QgsVectorLayer is None or not rows_dengan_geom:
         return None
     lyr = QgsVectorLayer(f"{geom_type}?crs={crs_auth}", nama_layer, "memory")
@@ -374,7 +353,6 @@ def impor_sincal_dari_sheets(
     nama_dasar: str,
     crs_override: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Mengimpor workbook format SINCAL (seperti GD001.xlsx) ke layer GARDU, APP, TIANG, JTR, SLTR."""
     low_map = {k.lower(): v for k, v in sheets.items()}
     node_headers, node_rows = low_map["node"]
     line_headers, line_rows = low_map["line"]
@@ -388,7 +366,6 @@ def impor_sincal_dari_sheets(
     idx_n_lat = nh_low.index("lat") if "lat" in nh_low else nh_low.index("y")
     idx_n_lng = nh_low.index("lng") if "lng" in nh_low else (nh_low.index("long") if "long" in nh_low else nh_low.index("x"))
 
-    # Data tambahan dari TwoWindingTransformer & Load jika tersedia
     trafo_by_node: Dict[str, Dict[str, Any]] = {}
     if "twowindingtransformer" in low_map:
         th, trows = low_map["twowindingtransformer"]
@@ -455,7 +432,6 @@ def impor_sincal_dari_sheets(
                 (xv, yv),
             ))
         elif "menengah" in vl_low or name_up.startswith("PRM"):
-            # Busbar TM tidak dijadikan tiang TR jika sudah ada simpul gardu sekunder SCN
             if not scn_nodes_ada:
                 gardu_rows.append(((nama_dasar, n_name, v_lvl, f_type, None, None, yv, xv), (xv, yv)))
         elif "sambungan" in vl_low or name_up.startswith("P"):
@@ -471,7 +447,6 @@ def impor_sincal_dari_sheets(
                 (xv, yv),
             ))
 
-    # Bangun layer JTR dan SLTR dari sheet Line
     idx_l_n1 = lh_low.index("node1")
     idx_l_n2 = lh_low.index("node2")
     idx_l_vl = lh_low.index("voltagelevel") if "voltagelevel" in lh_low else -1
@@ -560,13 +535,11 @@ def _deteksi_peran_baris_excel(
     headers: List[str],
     peran_sheet_default: str,
 ) -> str:
-    """Menentukan peran aset PLN (GARDU/TIANG/APP/JTR/SLTR) untuk satu baris tabel Excel."""
     if idx_jenis >= 0 and idx_jenis < len(row_vals) and row_vals[idx_jenis] is not None:
         raw_j = str(row_vals[idx_jenis]).strip()
         p_teks = deteksi_peran_dari_teks(raw_j)
         if p_teks is not None:
             return p_teks
-        # Kode numerik ASSETTYPE / ASSETGROUP pada data MASTER PLN
         if raw_j in ("23215", "23230"):
             return "APP"
         if raw_j == "23222":
@@ -574,7 +547,6 @@ def _deteksi_peran_baris_excel(
         if raw_j == "23220":
             return "SLTR"
 
-    # Periksa kolom description / feature bila tersedia
     for i, h in enumerate(headers):
         hl = h.lower()
         if i < len(row_vals) and row_vals[i] is not None and any(k in hl for k in ("feature", "descript", "keterangan")):
@@ -593,14 +565,12 @@ def impor_tabel_koordinat_otomatis(
     crs_override: Optional[str] = None,
     peran_override: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Mengimpor berkas Excel (.xlsx/.csv) menjadi layer GIS bersimbol PLN sesuai formatnya."""
     sheets = baca_sheets_excel_csv(file_path)
     if not sheets:
         return {}
 
     nama_dasar = os.path.splitext(os.path.basename(file_path))[0]
 
-    # 1. Jika tidak dipaksa manual ke 1 sheet & format SINCAL terdeteksi -> impor penuh 5 layer
     if sheet_terpilih is None and is_format_sincal(sheets):
         return impor_sincal_dari_sheets(sheets, nama_dasar=nama_dasar, crs_override=crs_override)
 
@@ -694,7 +664,6 @@ def impor_tabel_koordinat_otomatis(
                 px = parse_angka_koordinat(r[ix]) if ix < len(r) else None
                 py = parse_angka_koordinat(r[iy]) if iy < len(r) else None
                 if px is not None and py is not None and (abs(px) > 1e-6 or abs(py) > 1e-6):
-                    # Auto-swap bila Lintang dan Bujur Indonesia tertukar
                     if 94.0 <= abs(py) <= 142.0 and abs(px) <= 15.0:
                         px, py = py, px
                     geom = QgsGeometry.fromPointXY(QgsPointXY(px, py))
@@ -708,7 +677,6 @@ def impor_tabel_koordinat_otomatis(
             else:
                 peran_baris = _deteksi_peran_baris_excel(r, idx_j, headers, peran_default)
 
-            # Konsistensi tipe geometri terhadap peran (Point untuk Gardu/Tiang/APP, LineString untuk JTR/SLTR)
             if tipe_g == "LineString" and peran_baris not in ("JTR", "SLTR"):
                 peran_baris = "JTR"
             elif tipe_g == "Point" and peran_baris in ("JTR", "SLTR"):

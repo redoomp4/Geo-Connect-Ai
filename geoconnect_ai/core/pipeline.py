@@ -1,11 +1,3 @@
-"""Modul orkestrasi pipeline eksekusi topologi GeoConnect-AI.
-
-Menjalankan seluruh tahapan topologi dalam satu klik (one-click action):
-Validasi -> Proyeksi CRS Kerja -> Snapping JTR -> Dangling Line ->
-Komponen Aktif -> Deteksi Anomali APP -> SLTR Usulan -> Styling -> Layer Group.
-Mendukung callback progres, pembatalan (cancellation), dan logging aman.
-"""
-
 import math
 import os
 import re
@@ -93,7 +85,6 @@ from .validator import (
 
 
 def log_pesan(pesan: str, level: str = "INFO", log_cb: Optional[Callable[[str, str], None]] = None):
-    """Mencatat pesan ke log callback UI dan QgsMessageLog."""
     if log_cb:
         log_cb(pesan, level)
 
@@ -109,7 +100,6 @@ def log_pesan(pesan: str, level: str = "INFO", log_cb: Optional[Callable[[str, s
 
 
 def salin_dan_transformasi_fitur(daftar_fitur, transform):
-    """Menyalin fitur dan mentransformasikan geometrinya ke CRS kerja jika transform aktif."""
     if not transform:
         return list(daftar_fitur)
 
@@ -135,7 +125,6 @@ def _buat_layer_salinan_titik(
     field_id: Optional[str],
     crs: Any,
 ) -> Any:
-    """Membuat memory layer salinan non-destruktif untuk fitur titik (Gardu / Tiang)."""
     if QgsVectorLayer is None or not daftar_fitur:
         return None
 
@@ -197,7 +186,6 @@ def _buat_layer_salinan_titik(
 
 
 def _cari_kandidat_sltr_project() -> List[Any]:
-    """Mengembalikan daftar layer garis SLTR/STLTR di QgsProject saat dropdown SLTR kosong."""
     if QgsProject is None:
         return []
     pola_sltr = ("sltr", "stltr", "stl-tr", "stl_tr", "sambungan_luar", "sambungan_rumah")
@@ -223,7 +211,6 @@ def _cari_kandidat_sltr_project() -> List[Any]:
 
 
 def _hitung_bbox_area_kerja(fitur_list: List[Any], buffer_m: float = 150.0) -> Optional[Any]:
-    """Menghitung bounding box gabungan fitur kerja pada CRS kerja (meter)."""
     if QgsRectangle is None:
         return None
     bbox = QgsRectangle()
@@ -248,7 +235,6 @@ def _ambil_dan_saring_sltr(
     crs_kerja: Any,
     bbox_kerja: Optional[Any],
 ) -> tuple:
-    """Memvalidasi, mentransformasi, dan menyaring fitur SLTR agar tepat di area kerja."""
     if layer_sltr_sumber is None or not hasattr(layer_sltr_sumber, "isValid") or not layer_sltr_sumber.isValid():
         return [], [], 0
 
@@ -256,7 +242,6 @@ def _ambil_dan_saring_sltr(
     t_sltr = buat_transformasi(crs_src, crs_kerja)
     jumlah_total = layer_sltr_sumber.featureCount() if hasattr(layer_sltr_sumber, "featureCount") else 0
 
-    # Layer master berukuran besar (mis. 178 rb fitur dari FileGDB): gunakan filter spasial cepat dengan guard .spx rusak
     if bbox_kerja is not None and QgsFeatureRequest is not None and (jumlah_total < 0 or jumlah_total > 5000):
         bbox_src = QgsRectangle(bbox_kerja)
         try:
@@ -283,7 +268,6 @@ def _ambil_dan_saring_sltr(
             req = QgsFeatureRequest().setFilterRect(bbox_src)
             kandidat_mentah = list(layer_sltr_sumber.getFeatures(req))
 
-            # Fallback bila indeks spasial provider (mis. .spx FileGDB) mengembalikan 0 fitur padahal layer tidak kosong
             if not kandidat_mentah and next(layer_sltr_sumber.getFeatures(), None) is not None:
                 kandidat_mentah = [
                     f for f in layer_sltr_sumber.getFeatures()
@@ -346,7 +330,6 @@ def _saring_sltr_non_degenerat(
     fitur_sltr: List[Any],
     fitur_app: Optional[List[Any]] = None,
 ) -> List[Any]:
-    """Menyaring segmen SLTR stub/degenerat (< 0.8 m atau kedua ujung di 1 titik APP yang sama)."""
     if not fitur_sltr or QgsGeometry is None:
         return list(fitur_sltr) if fitur_sltr else []
 
@@ -433,7 +416,6 @@ def _saring_sltr_non_degenerat(
 
 
 def _ambil_nilai_kolom(fitur: Any, nama_kolom: str, default: Any = "") -> Any:
-    """Mengambil nilai atribut secara aman (case-insensitive) dari fitur QGIS."""
     if not hasattr(fitur, "fields") or not hasattr(fitur, "attribute"):
         return default
     idx = fitur.fields().indexOf(nama_kolom)
@@ -453,7 +435,6 @@ def _tentukan_folder_output_permanen(
     config: PipelineConfig,
     daftar_layer: List[Any],
 ) -> str:
-    """Menentukan direktori aman untuk menyimpan GeoPackage hasil `<nama_master>_done.gpkg`."""
     kandidat_dir = (getattr(config, "folder_output_permanen", None) or "").strip()
     if kandidat_dir:
         return os.path.join(os.path.abspath(kandidat_dir), "geoconnect_hasil")
@@ -490,12 +471,6 @@ def sinkronkan_tjunction_jtr_sltr(
     fitur_app: Optional[List[Any]] = None,
     snap_sltr_ke_jtr_m: float = 1.0,
 ) -> int:
-    """Menyinkronkan sambungan ujung SLTR ke badan JTR dan menyisipkan T-junction pada layer JTR.
-
-    Beroperasi non-destruktif pada memory layer `JTR Final` dan `SLTR Final`
-    sehingga keduanya tetap menjadi 2 layer terpisah di panel QGIS tetapi
-    tersambung rapat secara topologi untuk simulasi aliran daya SINCAL.
-    """
     if layer_jtr is None or layer_sltr is None or QgsPointXY is None or QgsGeometry is None:
         return 0
     if not hasattr(layer_jtr, "dataProvider") or not hasattr(layer_sltr, "dataProvider"):
@@ -625,13 +600,6 @@ def gabung_dan_snap_jtr_sltr(
     snap_sltr_ke_jtr_m: float = 1.0,
     crs: Optional[Any] = None,
 ) -> Optional[Any]:
-    """Menggabungkan JTR, sambungan dangling, dan SLTR ke satu layer utuh tersambung.
-
-    Setiap segmen SLTR yang pangkalnya berjarak <= `snap_sltr_ke_jtr_m` dari JTR
-    akan disambungkan tepat ke titik proyeksi pada JTR dan vertex T-junction
-    disisipkan pada segmen JTR terkait agar seluruh jaringan menjadi satu graf
-    yang terhubung rapat dalam satu layer (`JTR & SLTR Terpadu`).
-    """
     if QgsVectorLayer is None or QgsPointXY is None or QgsGeometry is None:
         return None
 
@@ -665,7 +633,6 @@ def gabung_dan_snap_jtr_sltr(
     layer_terpadu.updateFields()
     jumlah_kolom = layer_terpadu.fields().count()
 
-    # Siapkan entri JTR & Dangling agar dapat menerima sisipan vertex T-junction
     entri_utama: List[Dict[str, Any]] = []
     for f_j in fitur_jtr:
         parts = ekstrak_daftar_polyline(f_j.geometry())
@@ -737,7 +704,6 @@ def gabung_dan_snap_jtr_sltr(
             pts_t.insert(indeks_sisip, QgsPointXY(pt_tap.x(), pt_tap.y()))
             item_t["geom"] = QgsGeometry.fromPolylineXY(pts_t)
 
-    # Sisipkan vertex ujung bridge dangling ke segmen JTR target agar graf vertex menyatu
     if entri_utama:
         for item_d in entri_utama:
             if item_d["dasar"][1] != "DANGLING":
@@ -755,7 +721,6 @@ def gabung_dan_snap_jtr_sltr(
                     if 0 <= d_sq <= (0.15 ** 2):
                         _sisip_vertex_pada_utama(k_idx, QgsPointXY(p_near.x(), p_near.y()), nv)
 
-    # Indeks APP agar ujung SLTR yang menempel tepat pada APP tidak tertarik keluar dari APP
     idx_app = QgsSpatialIndex() if (QgsSpatialIndex and fitur_app) else None
     app_pts: Dict[int, Any] = {}
     if fitur_app:
@@ -817,7 +782,6 @@ def gabung_dan_snap_jtr_sltr(
 
                     if best_k is not None and best_tap is not None:
                         d_app = _jarak_ke_app_terdekat(pt_u)
-                        # Jangan menggeser ujung yang berdiri tepat di titik APP, kecuali JTR lebih dekat
                         if not (d_app <= 0.5 and d_app + 1e-4 < best_d):
                             if best_d > 1e-4:
                                 pts_s[idx_u] = best_tap
@@ -878,17 +842,6 @@ def jalankan_pipeline(
     cancel_cb: Optional[Callable[[], bool]] = None,
     log_cb: Optional[Callable[[str, str], None]] = None,
 ) -> HasilPipeline:
-    """Menjalankan seluruh alur kerja perbaikan topologi GeoConnect-AI.
-
-    Args:
-        config: Konfigurasi pipeline lengkap.
-        progress_cb: Callback (persen: int, pesan: str).
-        cancel_cb: Callback () -> bool untuk mendeteksi pembatalan pengguna.
-        log_cb: Callback (pesan: str, level: str) untuk pencatatan log UI.
-
-    Returns:
-        HasilPipeline: Hasil eksekusi pipeline lengkap.
-    """
     waktu_mulai = time.time()
     hasil = HasilPipeline()
 
@@ -941,13 +894,11 @@ def jalankan_pipeline(
         )
         log_pesan(f"CRS kerja yang digunakan: {crs_kerja.authid()} ({crs_kerja.description()})", "INFO", log_cb)
 
-        # Siapkan transform ke CRS kerja untuk tiap layer (aman meski metadata CRS layer sumber kosong)
         t_gardu = buat_transformasi(pastikan_crs_layer(config.layer_gardu), crs_kerja) if config.layer_gardu else None
         t_jtr = buat_transformasi(pastikan_crs_layer(config.layer_jtr), crs_kerja) if config.layer_jtr else None
         t_app = buat_transformasi(pastikan_crs_layer(config.layer_app), crs_kerja) if config.layer_app else None
         t_tiang = buat_transformasi(pastikan_crs_layer(config.layer_tiang), crs_kerja) if config.layer_tiang else None
 
-        # Salin fitur ke CRS kerja (layer sumber asli tidak disentuh)
         fitur_gardu = salin_dan_transformasi_fitur(val_gardu.valid, t_gardu)
         fitur_jtr = salin_dan_transformasi_fitur(val_jtr.valid, t_jtr)
         fitur_app = salin_dan_transformasi_fitur(val_app.valid, t_app)
@@ -998,8 +949,6 @@ def jalankan_pipeline(
             log_cb,
         )
 
-        # Kecerdasan Kawasan (Gardu + SLTR + APP): saring JTR/Tiang di luar kawasan,
-        # ambil dari MASTER kawasan fisik bila ada, atau rekonstruksi backbone JTR dari kawasan.
         jtr_luar_dibuang = 0
         jtr_master_jml = 0
         jtr_rekonstruksi_jml = 0
@@ -1049,7 +998,6 @@ def jalankan_pipeline(
                         log_cb,
                     )
 
-        # Buat layer salinan non-destruktif untuk Tiang TR (jika diberikan) dan Gardu Distribusi
         if fitur_tiang:
             hasil.layer_tiang_hasil = _buat_layer_salinan_titik(
                 daftar_fitur=fitur_tiang,
@@ -1077,7 +1025,6 @@ def jalankan_pipeline(
 
         if config.proses_snapping:
             update_progress(25, "Tahap 3/8: Menjalankan auto-snapping JTR ke Gardu...")
-            # Titik tiang dan ujung SLTR agar tidak terlepas saat snapping JTR
             titik_jangkar = []
             for f_t in fitur_tiang:
                 g_t = f_t.geometry()
@@ -1212,7 +1159,6 @@ def jalankan_pipeline(
         )
         daftar_komponen = cari_connected_components(graf)
 
-        # Saring segmen SLTR stub/degenerat agar tidak mengaburkan keterhubungan topologi
         if fitur_sltr:
             fitur_sltr = _saring_sltr_non_degenerat(fitur_sltr, fitur_app=fitur_app)
 
@@ -1222,9 +1168,6 @@ def jalankan_pipeline(
             log_cb=lambda msg: log_pesan(msg, "WARNING", log_cb),
         )
 
-        # Sertakan juga komponen JTR terpisah (mis. jurusan kabel tanah atau gardu pedesaan
-        # dengan toleransi jarak <= max(jtr_gardu_m, 25 m) atau menempel Tiang TR / SLTR <= 10 m)
-        # menggunakan QgsSpatialIndex O(log N) agar cepat di skala provinsi/master.
         tol_gardu_komp = max(float(config.toleransi.jtr_gardu_m), 25.0)
         idx_gardu_aktif = QgsSpatialIndex() if (QgsSpatialIndex and fitur_gardu) else None
         geom_gardu_map: Dict[int, Any] = {}
@@ -1298,11 +1241,9 @@ def jalankan_pipeline(
                     aktif_comp_ids.add(comp["id_komponen"])
                     aktif_segmen_ids.update(comp["segmen_ids"])
 
-        # Filter kumpulan segmen yang berada pada jaringan aktif saja
         segmen_jaringan_aktif = [
             s for s in gabungan_segmen_jtr if s.id() in aktif_segmen_ids
         ]
-        # Jika fallback tidak menemukan segmen aktif, gunakan semua segmen JTR
         if not segmen_jaringan_aktif:
             segmen_jaringan_aktif = gabungan_segmen_jtr
 
@@ -1325,8 +1266,6 @@ def jalankan_pipeline(
         if config.proses_anomali_app:
             update_progress(70, "Tahap 6/8: Menganalisis anomali keterhubungan APP (kWh meter)...")
             mode_berantai = bool(getattr(config, "sltr_berantai", False))
-            # Pada mode SLTR Berantai, APP dianggap ADA hanya jika benar-benar menempel fisik
-            # pada garis JTR aktif atau SLTR valid (maks 1.0 m) agar titik jauh tidak salah jadi hijau tanpa garis.
             cover_efektif_m = (
                 min(float(config.toleransi.app_cover_m), 1.0)
                 if mode_berantai
@@ -1357,7 +1296,6 @@ def jalankan_pipeline(
             )
 
             update_progress(80, "Tahap 7/8: Membuat usulan sambungan SLTR untuk APP anomali...")
-            # Gabungkan segmen JTR aktif dan SLTR asli yang terhubung ke jaringan aktif
             jaringan_target_usulan = list(segmen_jaringan_aktif)
             if fitur_sltr:
                 semua_segmen_penuh = list(gabungan_segmen_jtr)
@@ -1391,16 +1329,11 @@ def jalankan_pipeline(
                     if item.get("status") == "ADA" and item.get("feature") is not None
                 ]
                 if app_untuk_rantai:
-                    # Kasus 1: Ada APP Merah (TIDAK ADA) -> sambungkan ke APP Hijau terdekat
-                    # (yang baru berderajat 1) atau Tiang/JTR aktif terdekat.
                     sltr_asli_untuk_rantai = fitur_sltr if fitur_sltr else None
                 elif fitur_sltr:
-                    # Kasus 2: Seluruh APP sudah tersambung ke SLTR eksisting -> salin dan
-                    # pertahankan seluruh jalur & atribut SLTR asli tanpa menghapusnya.
                     app_untuk_rantai = []
                     sltr_asli_untuk_rantai = fitur_sltr
                 else:
-                    # Kasus 3: Layer SLTR belum tersedia -> bangun ulang rantai SLTR penuh.
                     app_untuk_rantai = fitur_app
                     app_eksisting = None
                     sltr_asli_untuk_rantai = None
@@ -1462,8 +1395,6 @@ def jalankan_pipeline(
         if cek_batal():
             return hasil
 
-        # Sinkronkan ujung pangkal SLTR Final ke JTR Final & sisipkan vertex T-junction
-        # agar keduanya menjadi 2 layer terpisah yang tersambung rapat 100% tanpa Dangling.
         if hasil.layer_jtr_snapped is not None and hasil.layer_sltr_usulan is not None:
             jml_sinkron = sinkronkan_tjunction_jtr_sltr(
                 layer_jtr=hasil.layer_jtr_snapped,
@@ -1477,7 +1408,6 @@ def jalankan_pipeline(
                 log_cb,
             )
 
-        # Perbarui status titik pada layer APP menjadi 'ADA' (HIJAU) bila kini sudah tersambung SLTR Final / JTR Final
         app_tersambung_final = app_ada
         if config.proses_anomali_app and bool(getattr(config, "sltr_berantai", False)) and hasil.layer_app_anomali is not None:
             idx_st = hasil.layer_app_anomali.fields().indexOf("STATUS")
@@ -1623,7 +1553,6 @@ def jalankan_pipeline(
             hasil.nama_grup_hasil = nama_grup
             log_pesan(f"Layer hasil dikelompokkan ke dalam grup '{nama_grup}'.", "INFO", log_cb)
 
-        # Susun ringkasan akhir
         hasil.waktu_eksekusi_detik = time.time() - waktu_mulai
         hasil.ringkasan = {
             "total_data_diproses": total_diproses,

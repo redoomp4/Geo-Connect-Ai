@@ -1,9 +1,3 @@
-"""Modul pembuatan laporan analisis dan ringkasan eksekusi GeoConnect-AI.
-
-Menyusun ringkasan metrik topologi dan mengekspor laporan tabel ke format Excel (.xlsx)
-menggunakan driver bawaan QGIS OGR XLSX, dengan fallback otomatis ke format CSV.
-"""
-
 import csv
 import os
 from typing import Any, Dict, List, Optional, Tuple
@@ -31,7 +25,6 @@ except ImportError:
 
 
 def format_waktu(detik: float) -> str:
-    """Memformat durasi detik ke format teks manusia."""
     if detik < 60:
         return f"{detik:.2f} detik"
     menit = int(detik // 60)
@@ -40,14 +33,6 @@ def format_waktu(detik: float) -> str:
 
 
 def buat_ringkasan_teks(hasil_pipeline: Any) -> str:
-    """Membuat laporan ringkasan bertarget teks monospace untuk log proses UI.
-
-    Args:
-        hasil_pipeline: Objek HasilPipeline.
-
-    Returns:
-        str: Ringkasan terformat.
-    """
     r = hasil_pipeline.ringkasan or {}
     waktu_str = format_waktu(hasil_pipeline.waktu_eksekusi_detik)
 
@@ -90,7 +75,6 @@ def buat_ringkasan_teks(hasil_pipeline: Any) -> str:
 
 
 def cek_driver_xlsx() -> bool:
-    """Memeriksa apakah driver XLSX GDAL tersedia untuk penulisan."""
     if gdal is None:
         return False
     driver = gdal.GetDriverByName("XLSX")
@@ -103,18 +87,6 @@ def buat_laporan_excel(
     hasil_pipeline: Any,
     output_path: str,
 ) -> Tuple[bool, str]:
-    """Mengekspor laporan analisis lengkap ke format Excel (.xlsx).
-
-    Jika driver XLSX tidak didukung oleh lingkungan runtime GDAL,
-    otomatis beralih (fallback) ke berkas format CSV standar.
-
-    Args:
-        hasil_pipeline: Objek HasilPipeline.
-        output_path: Path tujuan file laporan (.xlsx atau .csv).
-
-    Returns:
-        Tuple[bool, str]: (Status sukses True/False, Pesan keterangan).
-    """
     parent_dir = os.path.dirname(os.path.abspath(output_path))
     if parent_dir:
         os.makedirs(parent_dir, exist_ok=True)
@@ -139,7 +111,6 @@ def buat_laporan_excel(
     bisa_xlsx = cek_driver_xlsx()
 
     if bisa_xlsx and output_path.lower().endswith(".xlsx"):
-        # Tulis ke XLSX via QgsVectorFileWriter OGR
         try:
             layer = QgsVectorLayer("None", "Ringkasan_GeoConnect", "memory")
             pr = layer.dataProvider()
@@ -166,9 +137,8 @@ def buat_laporan_excel(
             if isinstance(ret, tuple) and ret[0] == 0:
                 return True, f"Laporan Excel berhasil ditulis ke: {output_path}"
         except Exception:
-            pass # Fallback ke CSV jika terjadi kendala
+            pass
 
-    # Fallback ke CSV murni Python standard library
     csv_path = (
         output_path
         if output_path.lower().endswith(".csv")
@@ -182,7 +152,6 @@ def buat_laporan_excel(
             for row in baris_ringkasan:
                 writer.writerow(list(row))
 
-            # Tambahkan bagian data bermasalah jika ada
             if hasil_pipeline.data_bermasalah:
                 writer.writerow([])
                 writer.writerow(["DATA BERMASALAH TERSARING"])

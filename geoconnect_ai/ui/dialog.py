@@ -1,11 +1,3 @@
-"""Dialog antarmuka pengguna utama GeoConnect-AI.
-
-Form 2-kolom native QGIS sesuai rancangan desain:
-- Kolom Kiri: Pilih Layer Sumber, Pengaturan Toleransi, Proses yang Dijalankan
-- Kolom Kanan: Pratinjau Kanvas QGIS (skema jaringan interaktif) & Log Proses
-- Bar Bawah: Teks Status dinamis dan tombol aksi (Jalankan Proses, Ekspor, Laporan, Batal)
-"""
-
 from datetime import datetime, timedelta
 import os
 from typing import Optional
@@ -89,7 +81,6 @@ from ..core.styler import terapkan_simbol_aset_pln
 from ..core.validator import tambah_fitur_memori_aman
 
 
-# Helper fungsi kompatibilitas PyQt5 vs PyQt6
 def get_align_right():
     return getattr(getattr(Qt, "AlignmentFlag", None), "AlignRight", getattr(Qt, "AlignRight", 0x0002))
 
@@ -163,14 +154,13 @@ _STYLE_BTN_OUTLINE = (
 
 
 class PratinjauKanvasWidget(QWidget):
-    """Widget kanvas peta QGIS + Google Maps untuk menampilkan lokasi dan hasil pipeline."""
 
     def __init__(self, parent=None, iface=None):
         super().__init__(parent)
         self._iface = iface
         self.data_hasil = None
         self.layer_gardu = None
-        self._mode_basemap = "y"  # "y" = Satelit + label jalan, "m" = Peta Jalan Google Maps
+        self._mode_basemap = "y"
         self._basemap_layer = None
         self._paksa_basemap_google = False
 
@@ -217,7 +207,6 @@ class PratinjauKanvasWidget(QWidget):
             root_lay.addWidget(lbl_fb, 1)
 
     def _buat_layer_google_maps(self):
-        """Membuat layer basemap XYZ Google Maps tanpa memasukkannya ke panel layer proyek."""
         uri = (
             f"type=xyz&url=https://mt1.google.com/vt/lyrs={self._mode_basemap}"
             "&x=%7Bx%7D&y=%7By%7D&z=%7Bz%7D&zmax=20&zmin=0"
@@ -229,7 +218,6 @@ class PratinjauKanvasWidget(QWidget):
         return None
 
     def _ambil_layer_aktif_qgis(self):
-        """Mengambil daftar layer aktif dari kanvas QGIS utama atau QgsProject."""
         if self._iface is not None and hasattr(self._iface, "mapCanvas"):
             try:
                 canvas = self._iface.mapCanvas()
@@ -250,7 +238,6 @@ class PratinjauKanvasWidget(QWidget):
             return []
 
     def _toggle_mode_google_maps(self):
-        """Mengganti basemap Google Maps antara mode Satelit dan Peta Jalan."""
         self._mode_basemap = "m" if self._mode_basemap == "y" else "y"
         self._paksa_basemap_google = True
         self.btn_mode_gmaps.setText("Mode: Peta Jalan" if self._mode_basemap == "m" else "Mode: Satelit")
@@ -260,7 +247,6 @@ class PratinjauKanvasWidget(QWidget):
             self.sinkronkan_dari_qgis()
 
     def _perbarui_kanvas_dengan_layer(self, layers_depan, paksa_extent=None):
-        """Menampilkan layer aktif/hasil di atas basemap Google Maps pada QgsMapCanvas."""
         if self._map_canvas is None:
             return
 
@@ -335,7 +321,6 @@ class PratinjauKanvasWidget(QWidget):
                     extent_tujuan = gabungan
 
         if extent_tujuan is None or extent_tujuan.isEmpty():
-            # Fallback area Balikpapan / Kalimantan Timur saat kanvas QGIS belum memiliki layer
             try:
                 wgs84 = QgsCoordinateReferenceSystem("EPSG:4326")
                 tr = QgsCoordinateTransform(wgs84, target_crs, QgsProject.instance())
@@ -350,12 +335,10 @@ class PratinjauKanvasWidget(QWidget):
         self._lbl_info_peta.setText(f"Google Maps ({nama_mode}) + {len(layers_vektor)} layer")
 
     def sinkronkan_dari_qgis(self):
-        """Menampilkan peta Google Maps beserta seluruh layer aktif yang saat ini terbuka di QGIS."""
         layers_qgis = self._ambil_layer_aktif_qgis()
         self._perbarui_kanvas_dengan_layer(layers_qgis)
 
     def set_hasil(self, hasil_pipeline, layer_gardu=None):
-        """Memperbarui kanvas Google Maps dengan layer hasil topologi setelah pipeline dijalankan."""
         self.data_hasil = hasil_pipeline
         self.layer_gardu = layer_gardu
         if hasil_pipeline is None or not getattr(hasil_pipeline, "sukses", False):
@@ -405,7 +388,6 @@ class PratinjauKanvasWidget(QWidget):
         self._perbarui_kanvas_dengan_layer(layers_hasil, paksa_extent=gabungan if not gabungan.isEmpty() else None)
 
     def bersihkan(self):
-        """Menghentikan rendering kanvas agar aman saat dialog ditutup."""
         if self._map_canvas is not None:
             try:
                 self._map_canvas.stopRendering()
@@ -416,7 +398,6 @@ class PratinjauKanvasWidget(QWidget):
 
 
 class GeoConnectAIDialog(QDialog):
-    """Dialog utama plugin GeoConnect-AI."""
 
     def __init__(self, parent=None, iface=None):
         super().__init__(parent)
@@ -430,7 +411,6 @@ class GeoConnectAIDialog(QDialog):
 
         self.setWindowTitle("GeoConnect-AI — Otomatisasi Topologi Jaringan APP-SLTR-JTR-Gardu")
 
-        # Sesuaikan ukuran awal dialog agar muat penuh pada layar laptop + scaling DPI Windows
         avail = None
         try:
             app = QApplication.instance()
@@ -813,7 +793,6 @@ class GeoConnectAIDialog(QDialog):
             pass
 
     def _saat_layer_ditambahkan(self, *args):
-        """Callback saat layer baru masuk ke project: perbarui pilihan dropdown otomatis."""
         if self.is_running:
             return
         try:
@@ -824,10 +803,8 @@ class GeoConnectAIDialog(QDialog):
                 self._auto_deteksi_layer_pln()
             self._validasi_input()
         except RuntimeError:
-            # Dialog sudah dihapus oleh Qt
             pass
 
-    # Nama layer keluaran plugin sendiri — tidak boleh dipilih sebagai layer sumber
     NAMA_LAYER_HASIL = {
         "app anomali", "sltr usulan", "sltr berantai usulan", "sltr terbaru", "sltr final",
         "penyambungan dangling", "jtr snapping", "jtr terbaru", "jtr final", "jtr & sltr terpadu",
@@ -836,7 +813,6 @@ class GeoConnectAIDialog(QDialog):
 
     @staticmethod
     def _tipe_geom(lyr) -> int:
-        """Mengembalikan tipe geometri layer sebagai int (0=titik, 1=garis, 2=poligon, -1=lainnya)."""
         if not hasattr(lyr, "geometryType"):
             return -1
         gt = lyr.geometryType()
@@ -848,7 +824,6 @@ class GeoConnectAIDialog(QDialog):
 
     @staticmethod
     def _nama_grup_layer(lyr) -> str:
-        """Mengembalikan rantai nama grup parent pada Layer Tree QGIS untuk layer ini."""
         try:
             root = QgsProject.instance().layerTreeRoot()
             if root is None:
@@ -872,7 +847,6 @@ class GeoConnectAIDialog(QDialog):
         kode_prioritas: str = "",
         kosongkan_jika_tidak_ketemu: bool = False,
     ) -> dict:
-        """Memilih 5 dropdown layer sumber sesuai urutan Gardu, APP, Tiang, JTR, SLTR lintas skema wilayah."""
         p_app = ["app", "kwh", "pelanggan", "meter"]
         p_gardu = ["gardu", "trafo", "transformer"]
         p_jtr = ["jtr", "sutr", "lvcable", "lv_cable", "sktr", "tegangan_rendah", "low_voltage"]
@@ -952,7 +926,6 @@ class GeoConnectAIDialog(QDialog):
         return terpilih
 
     def _auto_deteksi_layer_pln(self, paksa: bool = False):
-        """Mendeteksi dan memilih layer secara otomatis berdasarkan pola nama layer PLN."""
         try:
             layers = [
                 l for l in QgsProject.instance().mapLayers().values()
@@ -964,7 +937,6 @@ class GeoConnectAIDialog(QDialog):
         self._pilih_layer_dari_kandidat(layers, paksa=paksa)
 
     def _filter_layer_dengan_kode(self, teks: str = ""):
-        """Memilih otomatis 5 layer sumber (Gardu, APP, Tiang, JTR, SLTR) sesuai kode filter."""
         if self.is_running:
             return
         kode = (teks or "").strip()
@@ -1003,7 +975,6 @@ class GeoConnectAIDialog(QDialog):
             kode_prioritas=kode,
             kosongkan_jika_tidak_ketemu=True,
         )
-        # Jika sub-folder/kode belum memiliki layer SLTR khusus, fallback ke layer SLTR di MASTER
         if "sltr" not in terpilih and getattr(self, "cbo_sltr", None) is not None:
             kandidat_master_sltr = []
             for l in semua_layer:
@@ -1070,7 +1041,6 @@ class GeoConnectAIDialog(QDialog):
 
     @staticmethod
     def _klon_memori_jika_spx_rusak(lyr_ogr: QgsVectorLayer) -> QgsVectorLayer:
-        """Mengonversi layer FileGDB ke memory layer berindeks sehat bila .spx bermasalah."""
         if lyr_ogr is None or not lyr_ogr.isValid():
             return lyr_ogr
         cnt = lyr_ogr.featureCount()
@@ -1114,7 +1084,6 @@ class GeoConnectAIDialog(QDialog):
         return mem
 
     def _muat_dataset_folder(self):
-        """Memuat berkas spasial (.gdb / .gpkg / .shp / .geojson) beserta simbol PLN ke QGIS."""
         default_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
         if not os.path.exists(default_dir):
             default_dir = os.path.expanduser("~")
@@ -1128,7 +1097,6 @@ class GeoConnectAIDialog(QDialog):
             return
         self.last_source_dir = folder_path
 
-        # Deteksi jika pengguna memilih folder .gdb langsung atau folder pembungkus dataset .gdb
         gdb_dir = None
         if folder_path.lower().endswith(".gdb"):
             nested = os.path.join(folder_path, os.path.basename(folder_path))
@@ -1174,7 +1142,6 @@ class GeoConnectAIDialog(QDialog):
                         sublayers.append(l_ogr.GetName())
                 ds = None
 
-                # Urutkan agar titik di atas garis
                 def _prio_sub(nm):
                     p = deteksi_peran_dari_teks(nm)
                     return {"APP": 0, "TIANG": 1, "GARDU": 2, "SLTR": 3, "JTR": 4}.get(p or "", 5)
@@ -1221,7 +1188,6 @@ class GeoConnectAIDialog(QDialog):
             )
 
     def _muat_dari_excel_csv(self):
-        """Membuka dialog impor Excel (.xlsx/.csv) & SINCAL ke layer titik/garis bersimbol PLN."""
         file_path, _ = QFileDialog.getOpenFileName(
             self,
             "Pilih Berkas Koordinat Lapangan / Ekspor SINCAL (Excel / CSV)",
@@ -1409,7 +1375,6 @@ class GeoConnectAIDialog(QDialog):
         )
 
     def _tampilkan_log_awal(self):
-        """Menampilkan teks contoh alur log pada kotak log proses."""
         log_sample = [
             ("[12:04:01] Membaca layer APP, JTR/SLTR, Gardu...", "#F3F4F6"),
             ("[12:04:02] Memvalidasi data sumber non-destruktif...", "#F3F4F6"),
@@ -1427,7 +1392,6 @@ class GeoConnectAIDialog(QDialog):
             self.txt_log.appendHtml(f"<span style='color: {color};'>{text}</span>")
 
     def _catat_log(self, pesan: str, level: str = "INFO"):
-        """Menambahkan baris log bertimestamp ke area teks log."""
         timestamp = datetime.now().strftime("%H:%M:%S")
         prefix = f"[{timestamp}] "
         warna = "#F3F4F6"
@@ -1449,7 +1413,6 @@ class GeoConnectAIDialog(QDialog):
         )
 
     def _validasi_input(self):
-        """Memvalidasi kelengkapan layer wajib (Gardu, JTR, APP)."""
         layer_gardu = self.cbo_gardu.currentLayer()
         layer_jtr = self.cbo_jtr.currentLayer()
         layer_app = self.cbo_app.currentLayer()
@@ -1472,7 +1435,6 @@ class GeoConnectAIDialog(QDialog):
                 self.lbl_status.setStyleSheet("font-weight: 500; color: #B45309; font-size: 11px;")
 
     def _perbarui_tampilan_lisensi(self):
-        """Memperbarui badge kuota gratis (5x) atau status Lisensi Pro di header dialog."""
         if not hasattr(self, "lbl_lisensi"):
             return
         if self.manajer_lisensi.is_pro():
@@ -1515,7 +1477,6 @@ class GeoConnectAIDialog(QDialog):
 
     @staticmethod
     def _set_feedback_lisensi(lbl: QLabel, teks: str = "", is_error: bool = False) -> None:
-        """Menampilkan umpan balik validasi lisensi secara inline tanpa pop-up berlebih."""
         if not teks:
             lbl.hide()
             lbl.setText("")
@@ -1532,7 +1493,6 @@ class GeoConnectAIDialog(QDialog):
         lbl.show()
 
     def _buat_baris_device_id(self, parent: QWidget) -> QHBoxLayout:
-        """Membuat baris ID Perangkat (1 Device) beserta tombol salin inline."""
         dev_id = self.manajer_lisensi.id_perangkat()
         row_dev = QHBoxLayout()
         row_dev.setSpacing(8)
@@ -1563,7 +1523,6 @@ class GeoConnectAIDialog(QDialog):
         return row_dev
 
     def _bangun_overlay_pembayaran(self):
-        """Membangun overlay paywall di tengah layar saat kuota habis atau dataset besar."""
         self._overlay_kunci = QWidget(self)
         self._overlay_kunci.setObjectName("overlayPembayaranPro")
         self._overlay_kunci.setStyleSheet("QWidget#overlayPembayaranPro { background-color: rgba(20, 19, 20, 175); }")
@@ -1659,7 +1618,6 @@ class GeoConnectAIDialog(QDialog):
         self._overlay_kunci.hide()
 
     def _sinkronkan_overlay_blur(self, pesan_khusus: Optional[str] = None, paksa_tampil: bool = False):
-        """Mengaktifkan efek blur dan overlay tengah layar bila kuota habis atau melebihi batas gratis."""
         if not hasattr(self, "_content_container") or not hasattr(self, "_overlay_kunci"):
             return
         terkunci = paksa_tampil or (not self.manajer_lisensi.boleh_jalankan())
@@ -1697,7 +1655,6 @@ class GeoConnectAIDialog(QDialog):
             self._overlay_kunci.setGeometry(self.rect())
 
     def _buka_dialog_pembayaran(self):
-        """Membuka jendela pembayaran Pro dengan widget kuota & jam hitung mundur reset."""
         dlg = QDialog(self)
         dlg.setWindowTitle("Upgrade GeoConnect-AI Pro")
         dlg.resize(440, 355)
@@ -1708,7 +1665,6 @@ class GeoConnectAIDialog(QDialog):
 
         is_pro = self.manajer_lisensi.is_pro()
 
-        # Baris 2 Widget Stat: Kiri = Sisa Kuota, Kanan = Widget Jam Reset / Masa Aktif
         cards_row = QHBoxLayout()
         cards_row.setSpacing(10)
 
@@ -1769,7 +1725,6 @@ class GeoConnectAIDialog(QDialog):
         lay_k.addWidget(lbl_k_bot)
         cards_row.addWidget(card_kuota, 1)
 
-        # Widget Jam Reset / Masa Aktif Tersendiri
         card_jam = QFrame(dlg)
         card_jam.setObjectName("kartuJamReset")
         card_jam.setStyleSheet(
@@ -1882,7 +1837,6 @@ class GeoConnectAIDialog(QDialog):
             eq_fn()
 
     def _simpan_pengaturan(self):
-        """Menyimpan pengaturan pengguna terakhir ke QgsSettings."""
         self.settings.setValue("GeoConnectAI/settings_ver", 4)
         self.settings.setValue("GeoConnectAI/jtr_gardu_m", self.spin_jtr_gardu.value())
         self.settings.setValue("GeoConnectAI/app_cover_m", self.spin_app_cover.value())
@@ -1896,7 +1850,6 @@ class GeoConnectAIDialog(QDialog):
         self.settings.setValue("GeoConnectAI/sltr_berantai", self.chk_sltr_berantai.isChecked())
 
     def _muat_pengaturan(self):
-        """Memuat pengaturan pengguna terakhir dari QgsSettings."""
         ver = self.settings.value("GeoConnectAI/settings_ver", 1, type=int)
         val = self.settings.value("GeoConnectAI/jtr_gardu_m", 50.0, type=float)
         if ver < 4:
@@ -1917,7 +1870,6 @@ class GeoConnectAIDialog(QDialog):
         self.chk_sltr_berantai.setChecked(self.settings.value("GeoConnectAI/sltr_berantai", True, type=bool))
 
     def _jalankan_proses(self):
-        """Menjalankan seluruh alur pemrosesan pipeline dalam satu klik."""
         if not self.manajer_lisensi.boleh_jalankan():
             sisa_waktu = self.manajer_lisensi.teks_waktu_tunggu_reset()
             self._catat_log(
@@ -1968,7 +1920,6 @@ class GeoConnectAIDialog(QDialog):
         config.sltr_bercabang = True
         config.simpan_permanen = True
 
-        # Simpan permanen di folder proyek QGIS jika ada, atau folder dataset sumber terakhir
         prj_obj = QgsProject.instance()
         prj_file_aktif = (prj_obj.fileName() or "").strip() if prj_obj else ""
         if prj_file_aktif:
@@ -2070,7 +2021,6 @@ class GeoConnectAIDialog(QDialog):
                 )
 
     def _ekspor_hasil(self):
-        """Membuka dialog ekspor untuk menyimpan seluruh layer hasil ke berkas."""
         if not self.hasil_pipeline:
             QMessageBox.warning(self, "Peringatan", "Belum ada hasil proses yang dapat diekspor. Jalankan proses terlebih dahulu.")
             return
@@ -2129,7 +2079,6 @@ class GeoConnectAIDialog(QDialog):
         )
 
     def _lihat_laporan(self):
-        """Membuka jendela pratinjau laporan ringkasan dan opsi ekspor ke Excel (.xlsx) atau CSV."""
         if not self.hasil_pipeline:
             QMessageBox.warning(self, "Peringatan", "Belum ada hasil proses. Jalankan proses terlebih dahulu.")
             return
@@ -2185,7 +2134,6 @@ class GeoConnectAIDialog(QDialog):
             eq_fn()
 
     def _klik_batal_tutup(self):
-        """Menangani tombol batal saat proses berjalan atau tutup dialog."""
         if self.is_running:
             self.cancel_requested = True
             self._catat_log("Meminta pembatalan proses... Mohon tunggu tahap saat ini selesai.", "WARNING")

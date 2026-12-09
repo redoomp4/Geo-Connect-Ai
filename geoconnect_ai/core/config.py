@@ -1,16 +1,9 @@
-"""Modul konfigurasi dan struktur data untuk GeoConnect-AI.
-
-Menyediakan dataclass untuk toleransi analisis, konfigurasi pipeline,
-hasil validasi, dan ringkasan eksekusi.
-"""
-
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 
 @dataclass
 class ToleransiConfig:
-    """Pengaturan toleransi jarak (dalam satuan meter) untuk analisis topologi."""
 
     jtr_gardu_m: float = 50.0
     dangling_m: float = 8.0
@@ -21,7 +14,6 @@ class ToleransiConfig:
 
 @dataclass
 class HasilValidasi:
-    """Hasil pemeriksaan validasi layer input."""
 
     valid: List[Any] = field(default_factory=list)
     bermasalah: List[Dict[str, Any]] = field(default_factory=list)
@@ -29,7 +21,6 @@ class HasilValidasi:
 
 @dataclass
 class PipelineConfig:
-    """Konfigurasi lengkap eksekusi pipeline GeoConnect-AI."""
 
     layer_gardu: Any = None
     layer_jtr: Any = None
@@ -59,7 +50,6 @@ class PipelineConfig:
 
 @dataclass
 class HasilPipeline:
-    """Hasil akhir pemrosesan pipeline topologi."""
 
     sukses: bool = False
     pesan_error: Optional[str] = None

@@ -1,10 +1,3 @@
-"""Skrip pembungkus paket plugin GeoConnect-AI ke format berkas ZIP instalasi.
-
-Menghasilkan `geoconnect_ai.zip` dengan struktur direktori internal `geoconnect_ai/`
-yang bersih dari berkas cache (`__pycache__`, `.pyc`, `.pytest_cache`), direktori tes,
-dan file sementara, siap untuk 'Plugins > Manage and Install Plugins > Install from ZIP'.
-"""
-
 import os
 import shutil
 import zipfile
@@ -28,7 +21,6 @@ def buat_paket_zip():
 
     with zipfile.ZipFile(output_zip, "w", zipfile.ZIP_DEFLATED) as zipf:
         for root, dirs, files in os.walk(plugin_dir):
-            # Abaikan __pycache__ dan direktori cache lainnya
             dirs[:] = [d for d in dirs if d != "__pycache__" and not d.startswith(".")]
 
             for file in files:
@@ -44,7 +36,6 @@ def buat_paket_zip():
                 full_path = os.path.join(root, file)
                 rel_path = os.path.relpath(full_path, repo_root)
 
-                # Pastikan path di dalam ZIP menggunakan pemisah forward slash
                 zip_path = rel_path.replace("\\", "/")
                 zipf.write(full_path, zip_path)
                 file_count += 1

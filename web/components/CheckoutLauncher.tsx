@@ -140,7 +140,6 @@ export function CheckoutLauncher() {
     }
   }
 
-  /* 1. Tampilan Penerbitan Kode HANYA setelah Midtrans callback membawa order_id & sig terverifikasi */
   if (isPaidCallback) {
     return (
       <Reveal>
@@ -241,7 +240,6 @@ export function CheckoutLauncher() {
     );
   }
 
-  /* 2. Akses langsung dari browser tanpa tombol plugin QGIS ditolak secara bersih */
   if (!isFromQgis) {
     return (
       <Reveal>
@@ -271,7 +269,6 @@ export function CheckoutLauncher() {
     );
   }
 
-  /* 3. Tampilan Checkout ketika dibuka sah dari tombol plugin QGIS (?device=...&src=qgis) */
   return (
     <Reveal>
       <section className="section-head" aria-labelledby="judul-bayar">

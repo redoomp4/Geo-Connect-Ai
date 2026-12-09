@@ -51,10 +51,6 @@ export interface SnapTransactionResult {
   errorMessage?: string;
 }
 
-/**
- * Menyusun payload transaksi Midtrans Snap dengan finish callback eksplisit
- * agar setelah pembayaran selesai browser langsung kembali ke /bayar.
- */
 export function buildSnapTransactionPayload(input: SnapCheckoutInput): SnapTransactionPayload {
   return {
     transaction_details: {
@@ -128,10 +124,6 @@ export interface MidtransOrderStatusResult {
   reason?: string;
 }
 
-/**
- * Memverifikasi status transaksi asli ke server Midtrans (/v2/{order_id}/status)
- * sehingga kode lisensi tidak bisa diterbitkan tanpa pembayaran nyata yang lunas.
- */
 export async function fetchMidtransOrderStatus(
   orderId: string,
   serverKey: string
@@ -195,10 +187,6 @@ export async function fetchMidtransOrderStatus(
   };
 }
 
-/**
- * Menghitung signature_key Midtrans resmi:
- * SHA512(order_id + status_code + gross_amount + ServerKey).
- */
 export function computeMidtransSignature(
   orderId: string,
   statusCode: string,

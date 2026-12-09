@@ -1,12 +1,3 @@
-"""Modul manajemen kuota uji coba gratis (5x) dan aktivasi lisensi Pro GeoConnect-AI.
-
-Menyediakan mekanisme freemium non-destruktif:
-- Operator mendapat 5x pemakaian gratis penuh.
-- Setelah kuota 5x habis, proses pipeline terkunci sampai operator melakukan
-  pembayaran melalui tautan checkout (dibuka di Google Chrome / browser) dan
-  memasukkan kode lisensi Pro yang valid.
-"""
-
 from datetime import date, datetime, timedelta
 import hashlib
 import hmac
@@ -26,7 +17,6 @@ BATAS_GARDU_GRATIS = 50
 URL_PEMBAYARAN_PRO = "https://geo-connect-ai.vercel.app/bayar"
 _KUNCI_DEV_FALLBACK = "GeoConnectAI-Dev-Local-Fallback"
 
-# Kode demo resmi untuk pengujian akademik / demo tanpa server backend
 _KODE_DEMO_RESMI = {
     "GC-PRO-2026-PLN1": "PT PLN (Demo)",
     "GC-PRO-2026-ITK1": "ITK Akademik",
@@ -42,18 +32,15 @@ _KEY_DEVICE = "GeoConnectAI/lisensi_device_id"
 
 
 def _normalisasi_device_id(device_id: Optional[str]) -> str:
-    """Menormalisasi ID perangkat menjadi hingga 8 karakter alfanumerik kapital."""
     return "".join(ch for ch in (device_id or "").upper() if ch.isalnum())[:8]
 
 
 def ambil_id_perangkat() -> str:
-    """Menghasilkan ID perangkat 8 karakter hex kapital yang stabil untuk 1 komputer."""
     sidik = f"{uuid.getnode()}|{platform.node()}|{platform.machine()}"
     return hashlib.sha256(sidik.encode("utf-8")).hexdigest()[:8].upper()
 
 
 def _muat_env_lokal(path_env: Optional[str] = None) -> None:
-    """Memuat variabel dari file `.env` lokal ke os.environ (jika ada) tanpa library luar."""
     kandidat = [path_env] if path_env else [
         os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".env")),
         os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".env")),
@@ -78,7 +65,6 @@ def _muat_env_lokal(path_env: Optional[str] = None) -> None:
 
 
 def _ambil_kunci_rahasia() -> bytes:
-    """Mengambil secret lisensi dari environment (`GEOCONNECT_LICENSE_SECRET`) tanpa hardcode."""
     _muat_env_lokal()
     nilai = (os.environ.get("GEOCONNECT_LICENSE_SECRET") or "").strip()
     if not nilai or nilai.startswith("GANTI_DENGAN_SECRET"):
@@ -87,7 +73,6 @@ def _ambil_kunci_rahasia() -> bytes:
 
 
 def ambil_url_pembayaran(device_id: Optional[str] = None) -> str:
-    """Mengambil tautan checkout pembayaran: `.env` -> URL portal Vercel (/bayar) -> HTML lokal."""
     _muat_env_lokal()
     env_url = (os.environ.get("GEOCONNECT_PAYMENT_URL") or "").strip()
     target = ""
@@ -118,7 +103,6 @@ def ambil_url_pembayaran(device_id: Optional[str] = None) -> str:
 
 
 def buat_kode_lisensi(nama_pemilik: str) -> str:
-    """Membuat kode lisensi Pro bertanda tangan HMAC-SHA256 untuk pemilik tertentu."""
     bersih = "".join(ch for ch in (nama_pemilik or "USER").upper() if ch.isalnum())[:8] or "USER"
     sig = hmac.new(_ambil_kunci_rahasia(), bersih.encode("utf-8"), hashlib.sha256).hexdigest()[:6].upper()
     return f"GC-PRO-{bersih}-{sig}"
@@ -129,7 +113,6 @@ def buat_kode_lisensi_perangkat(
     nonce: Optional[str] = None,
     mode: str = "PRO",
 ) -> str:
-    """Membuat kode lisensi dinamis (berubah per transaksi) yang terikat ke 1 perangkat."""
     dev = _normalisasi_device_id(device_id)
     if len(dev) < 4:
         raise ValueError("ID perangkat minimal 4 karakter alfanumerik.")
@@ -151,15 +134,6 @@ def buat_kode_lisensi_perangkat(
 
 
 def validasi_kode_lisensi(kode: str, device_id: Optional[str] = None) -> Tuple[bool, str]:
-    """Memeriksa keabsahan format, checksum, dan ikatan perangkat kode lisensi Pro.
-
-    Mendukung:
-    1. Kode demo resmi (`GC-PRO-2026-PLN1`, `GC-PRO-2026-ITK1`, `GC-PRO-DEMO-2026`).
-    2. Kode pemilik 4 segmen `GC-PRO-<PEMILIK>-<6_HEX_HMAC>`.
-    3. Kode dinamis 5 segmen terikat 1 perangkat:
-       - Sandbox Checkout: `GC-SBX-<DEV8>-<NONCE4>-<6_HEX_SHA256>`
-       - Produksi HMAC   : `GC-PRO-<DEV8>-<NONCE4>-<6_HEX_HMAC>`
-    """
     kode_norm = (kode or "").strip().upper()
     if not kode_norm:
         return False, "Kode lisensi tidak boleh kosong."
@@ -195,12 +169,10 @@ def validasi_kode_lisensi(kode: str, device_id: Optional[str] = None) -> Tuple[b
 
 
 def buka_halaman_pembayaran(url: Optional[str] = None) -> bool:
-    """Membuka tautan halaman pembayaran Pro di Google Chrome (atau browser default)."""
     target = (url or ambil_url_pembayaran()).strip()
     if not target:
         return False
 
-    # Prioritaskan Google Chrome jika terpasang di Windows/PATH
     kandidat_chrome = [
         shutil.which("chrome"),
         shutil.which("google-chrome"),
@@ -230,7 +202,6 @@ def buka_halaman_pembayaran(url: Optional[str] = None) -> bool:
 
 
 class _MemSettingsFallback:
-    """Penyimpanan state in-memory untuk unit test murni tanpa QgsSettings."""
 
     def __init__(self):
         self._data: Dict[str, Any] = {}
@@ -251,7 +222,6 @@ class _MemSettingsFallback:
 
 
 class ManajerLisensi:
-    """Mengelola kuota pemakaian gratis harian (maks 5x/hari), batas dataset, dan status Pro."""
 
     def __init__(
         self,
@@ -272,14 +242,12 @@ class ManajerLisensi:
         self._penyedia_device_id = penyedia_device_id or ambil_id_perangkat
 
     def id_perangkat(self) -> str:
-        """Mengembalikan ID 1 perangkat (8 karakter kapital) yang sedang menjalankan plugin."""
         return _normalisasi_device_id(self._penyedia_device_id()) or ambil_id_perangkat()
 
     def _hari_ini(self) -> str:
         return str(self._penyedia_tanggal() or date.today().isoformat())
 
     def waktu_tunggu_reset(self) -> Tuple[int, int]:
-        """Menghitung sisa waktu (jam, menit) menuju reset kuota harian pukul 00:00."""
         sekarang = self._penyedia_waktu()
         tengah_malam = datetime.combine(sekarang.date() + timedelta(days=1), datetime.min.time())
         sisa_detik = max(0, int((tengah_malam - sekarang).total_seconds()))
@@ -288,7 +256,6 @@ class ManajerLisensi:
         return jam, menit
 
     def teks_waktu_tunggu_reset(self) -> str:
-        """Memformat sisa waktu tunggu pemulihan kuota menjadi teks jam & menit."""
         jam, menit = self.waktu_tunggu_reset()
         if jam == 0 and menit == 0:
             return "< 1 menit"
@@ -299,7 +266,6 @@ class ManajerLisensi:
         return f"{jam} jam {menit} menit"
 
     def _sinkronkan_reset_harian(self) -> None:
-        """Memulihkan kuota gratis ke 0 pemakaian secara otomatis jika sudah berganti hari."""
         if self.is_pro():
             return
         hari_ini = self._hari_ini()
@@ -309,7 +275,6 @@ class ManajerLisensi:
             self.settings.setValue(_KEY_TANGGAL, hari_ini)
 
     def is_pro(self) -> bool:
-        """Mengembalikan True jika lisensi Pro aktif dan sesuai dengan ID perangkat saat ini."""
         if not bool(self.settings.value(_KEY_PRO, False, type=bool)):
             return False
         dev_simpan = _normalisasi_device_id(str(self.settings.value(_KEY_DEVICE, "", type=str) or ""))
@@ -318,30 +283,22 @@ class ManajerLisensi:
         return True
 
     def pemilik_lisensi(self) -> str:
-        """Mengembalikan nama pemilik lisensi jika sudah aktif."""
         return str(self.settings.value(_KEY_PEMILIK, "", type=str) or "")
 
     def jumlah_terpakai(self) -> int:
-        """Mengembalikan jumlah pemakaian gratis yang sudah tercatat hari ini."""
         self._sinkronkan_reset_harian()
         val = int(self.settings.value(_KEY_PAKAI, 0, type=int) or 0)
         return max(0, val)
 
     def sisa_kuota(self) -> int:
-        """Mengembalikan sisa kuota gratis hari ini (0..batas_gratis), atau -1 jika Pro."""
         if self.is_pro():
             return -1
         return max(0, self.batas_gratis - self.jumlah_terpakai())
 
     def boleh_jalankan(self) -> bool:
-        """Mengembalikan True jika user masih punya kuota gratis hari ini atau sudah Pro."""
         return self.is_pro() or self.sisa_kuota() > 0
 
     def cek_batas_dataset(self, jumlah_app: int, jumlah_gardu: int) -> Tuple[bool, str]:
-        """Memeriksa apakah ukuran dataset masih masuk batas paket gratis.
-
-        Data master skala besar (> 500 APP atau > 50 Gardu) wajib memakai Lisensi Pro.
-        """
         if self.is_pro():
             return True, ""
         if jumlah_app > self.batas_app_gratis or jumlah_gardu > self.batas_gardu_gratis:
@@ -353,7 +310,6 @@ class ManajerLisensi:
         return True, ""
 
     def catat_pemakaian(self) -> int:
-        """Mencatat 1 pemakaian gratis hari ini setelah proses berhasil; mengembalikan sisa kuota."""
         if self.is_pro():
             return -1
         self._sinkronkan_reset_harian()
@@ -363,7 +319,6 @@ class ManajerLisensi:
         return self.sisa_kuota()
 
     def aktivasi_lisensi(self, kode: str) -> Tuple[bool, str]:
-        """Memvalidasi dan mengaktifkan lisensi Pro secara permanen untuk 1 perangkat ini."""
         dev_ini = self.id_perangkat()
         valid, info = validasi_kode_lisensi(kode, device_id=dev_ini)
         if not valid:
@@ -375,7 +330,6 @@ class ManajerLisensi:
         return True, f"Lisensi Pro berhasil diaktifkan atas nama '{info}' untuk perangkat {dev_ini}."
 
     def reset_kuota_untuk_uji(self) -> None:
-        """Mengatur ulang kuota & status lisensi ke kondisi awal (khusus pengujian)."""
         self.settings.setValue(_KEY_PAKAI, 0)
         self.settings.setValue(_KEY_TANGGAL, self._hari_ini())
         self.settings.setValue(_KEY_PRO, False)

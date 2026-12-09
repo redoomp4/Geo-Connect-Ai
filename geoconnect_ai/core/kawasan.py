@@ -1,12 +1,3 @@
-"""Modul kecerdasan kawasan spasial (Gardu + SLTR + APP) untuk GeoConnect-AI.
-
-Menentukan kawasan layanan fisik berdasarkan himpunan Gardu, SLTR, dan APP (bukan
-hanya label atribut kode), menyaring JTR/Tiang nyasar di luar kawasan, mengambil
-JTR/Tiang dari layer MASTER di kawasan fisik yang sama bila data per-grup keliru
-atau kosong, serta merekonstruksi JTR dari struktur Gardu + SLTR + Tiang + APP
-apabila layer MASTER tidak tersedia.
-"""
-
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -80,7 +71,6 @@ def _ekstrak_polyline(geom: Any) -> List[Any]:
 
 
 class KawasanLayanan:
-    """Representasi spasial kawasan layanan fisik (Gardu + APP + SLTR)."""
 
     def __init__(self, index: Any, geoms: Dict[int, Any], bbox: Any):
         self.index = index
@@ -88,7 +78,6 @@ class KawasanLayanan:
         self.bbox = bbox
 
     def jarak_ke_kawasan(self, geom: Any) -> float:
-        """Menghitung jarak terpendek (meter) dari geometri ke anchor kawasan."""
         if geom is None or geom.isNull() or geom.isEmpty() or not self.geoms:
             return float("inf")
         if self.index is not None and QgsRectangle is not None:
@@ -112,7 +101,6 @@ def bangun_geometri_kawasan(
     fitur_sltr: Optional[List[Any]] = None,
     radius_koheren_gardu_m: float = 800.0,
 ) -> Optional[KawasanLayanan]:
-    """Membangun model kawasan layanan fisik dari Gardu, APP, dan SLTR."""
     if QgsGeometry is None or QgsSpatialIndex is None or QgsRectangle is None:
         return None
 
@@ -190,7 +178,6 @@ def _potong_polyline_batas_kawasan(
     kawasan: KawasanLayanan,
     batas_potong_vertex_m: float = 95.0,
 ) -> Any:
-    """Memotong ekor segmen JTR yang keluar terlalu jauh dari batas kawasan fisik."""
     pts = _ekstrak_polyline(geom)
     if len(pts) < 3 or QgsGeometry is None or QgsPointXY is None:
         return fitur
@@ -236,7 +223,6 @@ def saring_fitur_kawasan(
     batas_potong_vertex_m: float = 95.0,
     batas_tiang_m: float = 130.0,
 ) -> Tuple[List[Any], List[Any], int, int]:
-    """Menyaring JTR & Tiang nyasar di luar kawasan serta memotong ekor lintas batas."""
     if kawasan is None:
         return list(daftar_jtr), list(daftar_tiang), 0, 0
 
@@ -296,7 +282,6 @@ def ambil_jtr_dan_tiang_kawasan_dari_master(
     layer_jtr_pilihan: Optional[Any] = None,
     layer_tiang_pilihan: Optional[Any] = None,
 ) -> Tuple[List[Any], List[Any], int, int]:
-    """Mengambil JTR & Tiang dari layer MASTER pada kawasan fisik bila data grup kosong/melenceng."""
     if QgsProject is None or kawasan is None or kawasan.bbox is None or kawasan.bbox.isNull():
         return list(fitur_jtr), list(fitur_tiang), 0, 0
 
@@ -434,7 +419,6 @@ def rekonstruksi_jtr_dari_kawasan(
     field_id_gardu: Optional[str] = None,
     crs: Optional[Any] = None,
 ) -> List[Any]:
-    """Merekonstruksi backbone JTR dari Gardu + ujung SLTR + Tiang + klaster APP bila JTR kosong."""
     if QgsGeometry is None or QgsPointXY is None or QgsFeature is None or QgsFields is None:
         return []
 
@@ -485,7 +469,6 @@ def rekonstruksi_jtr_dari_kawasan(
             return
         simpul_tap.append(QgsPointXY(pt.x(), pt.y()))
 
-    # 1. Pangkal SLTR yang tidak menempel pada APP (menunjuk posisi tiang / tap JTR fisik)
     for fs in fitur_sltr or []:
         pts = _ekstrak_polyline(fs.geometry() if hasattr(fs, "geometry") else None)
         if len(pts) < 2:
@@ -494,13 +477,11 @@ def rekonstruksi_jtr_dari_kawasan(
             if _jarak_app(pt) > 1.5:
                 _tambah_simpul_unik(pt)
 
-    # 2. Titik Tiang TR di kawasan
     for ft in fitur_tiang or []:
         pt_t = _ekstrak_titik_point(ft.geometry() if hasattr(ft, "geometry") else None)
         if pt_t is not None:
             _tambah_simpul_unik(pt_t)
 
-    # 3. Fallback klaster APP 35m jika simpul tiang/SLTR kosong
     if not simpul_tap and app_pts:
         sudah = [False] * len(app_pts)
         for i, pi in enumerate(app_pts):
@@ -565,7 +546,6 @@ def rekonstruksi_jtr_dari_kawasan(
         children[u_sel].append(v_sel)
         parent_dir[v_sel] = dir_v
 
-    # Gabungkan rantai berderajat-1 menjadi polyline utuh yang rapi
     chains: List[List[Any]] = []
     start_nodes = [
         u for u in range(n)

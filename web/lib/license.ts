@@ -34,10 +34,6 @@ function safeEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-/**
- * Membuat tanda tangan HMAC untuk mengikat sesi order Midtrans ke ID perangkat,
- * mencegah pemalsuan query parameter callback ?order_id=...&status_code=200.
- */
 export function createCheckoutToken(
   orderId: string,
   rawDeviceId: string,
@@ -79,11 +75,6 @@ export interface GeneratedLicense {
   mode: LicenseMode;
 }
 
-/**
- * Membangkitkan kode lisensi dinamis (token acak per transaksi) yang terikat
- * pada 1 ID perangkat. Algoritma checksum dan HMAC identik dengan
- * `geoconnect_ai/core/lisensi.py`.
- */
 export function generateDeviceLicense(
   rawDeviceId: string,
   options: GenerateLicenseOptions = {}

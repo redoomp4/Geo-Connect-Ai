@@ -1,10 +1,3 @@
-"""Modul pembuatan jalur SLTR berantai (daisy-chain) dengan batasan topologi.
-
-Menghasilkan usulan garis SLTR dari JTR/Tiang ke titik APP secara berantai
-dengan aturan ketat: setiap titik APP maksimal terhubung ke 2 garis
-(1 garis input dari sumber/APP sebelumnya, dan maksimal 1 garis output ke APP berikutnya).
-"""
-
 import heapq
 import json
 import math
@@ -47,7 +40,6 @@ from .validator import (
 
 
 def muat_parameter_terkalibrasi() -> Dict[str, Any]:
-    """Memuat parameter hasil kalibrasi statistik & bobot ML dari sltr_params.json."""
     default_params: Dict[str, Any] = {
         "maks_jarak_sumber_m": 55.0,
         "maks_jarak_antar_app_m": 45.0,
@@ -85,7 +77,6 @@ def hitung_keselarasan_arah(
     pt_curr: Tuple[float, float],
     pt_next: Tuple[float, float],
 ) -> float:
-    """Menghitung cosinus sudut keselarasan arah vektor dari segmen sebelumnya ke kandidat berikutnya."""
     if pt_prev is None:
         return 1.0
     v1x, v1y = pt_curr[0] - pt_prev[0], pt_curr[1] - pt_prev[1]
@@ -105,7 +96,6 @@ def prediksi_probabilitas_ml(
     model_ml: Optional[Dict[str, Any]] = None,
     skala_jarak_m: float = 100.0,
 ) -> float:
-    """Menghitung probabilitas sambungan ML Logistic Regression sigma(w^T x + b)."""
     if model_ml is None:
         model_ml = muat_parameter_terkalibrasi().get("model_ml", {})
     weights = model_ml.get("weights", [-1.198871, -0.72259, 0.800034, 4.725991])
@@ -125,7 +115,6 @@ def prediksi_probabilitas_ml(
 
 
 def deteksi_kolom_pln(fields: List[str]) -> Dict[str, Optional[str]]:
-    """Mendeteksi otomatis pemetaan nama kolom PLN yang bervariasi antar unit/ULP."""
     norm_map: Dict[str, str] = {}
     for f in fields:
         norm = re.sub(r"[^a-z0-9]", "", str(f).lower())
@@ -170,7 +159,6 @@ def deteksi_kolom_pln(fields: List[str]) -> Dict[str, Optional[str]]:
 
 
 def _normalisasi_kode_tiang(kode: str) -> str:
-    """Menormalisasi kode tiang lintas wilayah (mis. 'C004', 'C012L001', 'T0109R01L15')."""
     s = str(kode or "").strip().upper()
     if not s:
         return ""
@@ -181,7 +169,6 @@ def _normalisasi_kode_tiang(kode: str) -> str:
 
 
 def _daftar_nama_kolom(feat: Any) -> List[str]:
-    """Mengambil daftar nama kolom dari QgsFeature atau dict."""
     if isinstance(feat, dict):
         return [str(k) for k in feat.keys()]
     if hasattr(feat, "fields"):
@@ -193,7 +180,6 @@ def _daftar_nama_kolom(feat: Any) -> List[str]:
 
 
 class HasilSLTRBerantai:
-    """Hasil pembuatan garis SLTR berantai dengan statistik topologi dan skor ML."""
 
     def __init__(self):
         self.layer_hasil: Optional[Any] = None
@@ -211,7 +197,6 @@ class HasilSLTRBerantai:
 
 
 def _persentil_daftar(vals: List[float], p: float) -> float:
-    """Menghitung persentil ke-p dari daftar nilai float."""
     if not vals:
         return 0.0
     s = sorted(vals)
@@ -230,7 +215,6 @@ def auto_tune_ml_runtime(
     anchor_cache: Dict[int, Tuple[str, Tuple[float, float], float]],
     base_params: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """Melakukan auto-tuning ML & parameter jarak secara on-the-fly pada dataset baru."""
     base_model = dict(base_params.get("model_ml") or {})
     w_prior = [float(x) for x in base_model.get("weights", [-1.198871, -0.72259, 0.800034, 4.725991])]
     b_prior = float(base_model.get("bias", -2.439496))
@@ -241,7 +225,6 @@ def auto_tune_ml_runtime(
     base_antar = float(base_params.get("maks_jarak_antar_app_m", 45.0))
     base_p99 = float(base_params.get("p99_bentangan_m", 100.0))
 
-    # 1. Kumpulkan statistik kepadatan spasial & panjang SLTR eksisting pada data saat ini
     len_asli: List[float] = []
     for f_s in (daftar_sltr_asli or ()):
         g_s = f_s.geometry() if hasattr(f_s, "geometry") else None
@@ -296,7 +279,6 @@ def auto_tune_ml_runtime(
     tuned_antar = max(base_antar, min(p95_lokal * 1.15, 180.0)) if p95_lokal > 0 else base_antar
     tuned_p99 = max(base_p99, min(p99_lokal * 1.15, 250.0)) if p99_lokal > 0 else base_p99
 
-    # 2. Online Warm-Start L2 Fine-Tuning bobot Logistic Regression jika ada >= 10 sampel SLTR eksisting
     mode_tuning = "BASELINE_TERKALIBRASI"
     if len(len_asli) >= 10 and (app_items or ex_items):
         sampel_x: List[Tuple[List[float], float]] = []
@@ -356,7 +338,6 @@ def auto_tune_ml_runtime(
 
 
 def _ambil_atribut_str(feat: Any, nama_field: str) -> str:
-    """Mengambil nilai atribut string secara aman dari QgsFeature atau dict."""
     if isinstance(feat, dict):
         val = feat.get(nama_field)
         return str(val).strip() if val is not None else ""
@@ -372,7 +353,6 @@ def _ambil_atribut_str(feat: Any, nama_field: str) -> str:
 
 
 def _ambil_atribut_int(feat: Any, nama_field: str) -> Optional[int]:
-    """Mengambil nilai atribut integer secara aman dari QgsFeature atau dict."""
     s = _ambil_atribut_str(feat, nama_field)
     if not s:
         return None
@@ -383,7 +363,6 @@ def _ambil_atribut_int(feat: Any, nama_field: str) -> Optional[int]:
 
 
 def _ekstrak_titik(geom: Any) -> Optional[Tuple[float, float]]:
-    """Mengekstrak koordinat (x, y) dari geometri titik (single/multipart)."""
     if geom is None or (hasattr(geom, "isNull") and geom.isNull()):
         return None
     if hasattr(geom, "isEmpty") and geom.isEmpty():
@@ -404,7 +383,6 @@ def _jarak_euclid(p1: Tuple[float, float], p2: Tuple[float, float]) -> float:
 
 
 def ekstrak_daftar_polyline(geom: Any) -> List[List[Any]]:
-    """Mengekstrak daftar bagian polyline tunggal 2D dari geometri LineString atau MultiLineString."""
     if geom is None or (hasattr(geom, "isNull") and geom.isNull()) or (hasattr(geom, "isEmpty") and geom.isEmpty()):
         return []
 
@@ -447,7 +425,6 @@ def _segmen_berpotongan(
     c: Tuple[float, float],
     d: Tuple[float, float],
 ) -> bool:
-    """Mengembalikan True bila dua segmen terbuka (a, b) dan (c, d) saling bersilangan."""
     if max(a[0], b[0]) <= min(c[0], d[0]) + 1e-9 or max(c[0], d[0]) <= min(a[0], b[0]) + 1e-9:
         return False
     if max(a[1], b[1]) <= min(c[1], d[1]) + 1e-9 or max(c[1], d[1]) <= min(a[1], b[1]) + 1e-9:
@@ -483,12 +460,6 @@ def buat_sltr_berantai(
     daftar_sltr_asli: Optional[List[Any]] = None,
     izinkan_bercabang: bool = False,
 ) -> HasilSLTRBerantai:
-    """Membuat garis SLTR berantai (daisy-chain atau pohon bercabang berurutan pola Master).
-
-    Jika `izinkan_bercabang=True`, menggunakan AI/ML Link-Prediction Tree yang memperbolehkan
-    percabangan berurutan pada APP (mengikuti pola jaringan PLN di Master `.gdb`) dan
-    menuntaskan sambungan ke 100% APP. Jika False, menjaga aturan ketat maks 1 output per APP.
-    """
     sumber_default = maks_jarak_sumber_m is None
     antar_default = maks_jarak_antar_app_m is None
     params = muat_parameter_terkalibrasi()
@@ -534,7 +505,6 @@ def buat_sltr_berantai(
         hasil.jumlah_app_tanpa_usulan = len(daftar_app) if daftar_app else 0
         return hasil
 
-    # Indeks spasial jaringan JTR aktif
     idx_jtr = QgsSpatialIndex() if QgsSpatialIndex else None
     geom_jtr: Dict[int, Any] = {}
     id_jtr: Dict[int, str] = {}
@@ -552,7 +522,6 @@ def buat_sltr_berantai(
         hasil.jumlah_app_tanpa_usulan = len(daftar_app) if daftar_app else 0
         return hasil
 
-    # Deteksi otomatis kolom skema PLN pada layer Tiang dan APP
     kolom_tiang = deteksi_kolom_pln(_daftar_nama_kolom(daftar_tiang[0])) if daftar_tiang else {}
     contoh_app = daftar_app[0] if daftar_app else daftar_app_eksisting[0]
     kolom_app = deteksi_kolom_pln(_daftar_nama_kolom(contoh_app)) if contoh_app else {}
@@ -562,7 +531,6 @@ def buat_sltr_berantai(
     kol_jurusan_app = kolom_app.get("jurusan")
     kol_gardu_app = kolom_app.get("gardu")
 
-    # Kumpulkan Tiang yang valid & menempel/dekat ke JTR aktif (<= 10m) dengan QgsSpatialIndex O(log N)
     tiang_nodes: List[Dict[str, Any]] = []
     tiang_by_kode: Dict[str, Dict[str, Any]] = {}
     idx_tiang = QgsSpatialIndex() if QgsSpatialIndex else None
@@ -629,7 +597,6 @@ def buat_sltr_berantai(
             "gardu": re.sub(r"^GD\s+", "", gardu_attr.upper()).strip(),
         }
 
-    # Normalisasi data APP dengan pemetaan kolom adaptif
     app_items: List[Dict[str, Any]] = []
     for i, feat in enumerate(daftar_app or (), start=1):
         info_a = _ekstrak_info_app(feat, i, "APP")
@@ -637,7 +604,7 @@ def buat_sltr_berantai(
             continue
         info_a["idx"] = len(app_items) + 1
         app_items.append(info_a)
-        hasil.degree_app[info_a["id_app"]] = {"in": 0, "out": 0, "total": 0}
+        hasil.degree_app[info_a["id_app"]] = {"in": 0, "out": 0, "total": 0, "app_ke_app": 0}
 
     visited_idx: Set[int] = set()
     fitur_baru: List[Any] = []
@@ -652,6 +619,7 @@ def buat_sltr_berantai(
         deret_ke: int,
         metode: str,
         skor_ml: Optional[float] = None,
+        sumber_adalah_app: Optional[bool] = None,
     ):
         nonlocal seg_counter, total_skor_ml
         seg_counter += 1
@@ -706,13 +674,17 @@ def buat_sltr_berantai(
             ))
             fitur_baru.append(f_out)
 
-        # Catat degree target (selalu tepat 1 input dari sini)
-        hasil.degree_app[id_tgt]["in"] += 1
-        hasil.degree_app[id_tgt]["total"] += 1
-        # Jika sumber adalah APP, catat out-degree sumber
-        if id_src in hasil.degree_app:
+        deg_tgt = hasil.degree_app.setdefault(
+            id_tgt, {"in": 0, "out": 0, "total": 0, "app_ke_app": 0}
+        )
+        deg_tgt["in"] += 1
+        deg_tgt["total"] += 1
+        is_src_app = (id_src in hasil.degree_app) if sumber_adalah_app is None else bool(sumber_adalah_app)
+        if is_src_app and id_src in hasil.degree_app:
             hasil.degree_app[id_src]["out"] += 1
             hasil.degree_app[id_src]["total"] += 1
+            hasil.degree_app[id_src]["app_ke_app"] += 1
+            deg_tgt["app_ke_app"] += 1
 
         hasil.detail_segmen.append({
             "id_sumber": id_src,
@@ -724,7 +696,6 @@ def buat_sltr_berantai(
         })
 
     def _sumber_terdekat(pt_xy: Tuple[float, float], geom_pt: Any) -> Tuple[str, Tuple[float, float], float]:
-        """Mencari sumber terdekat (Tiang aktif jika ada, atau titik terdekat pada JTR aktif)."""
         best_id = ""
         best_pt = pt_xy
         best_dist = float("inf")
@@ -752,7 +723,6 @@ def buat_sltr_berantai(
         fid_j, pt_j, dist_j = cari_terdekat(geom_pt, idx_jtr, geom_jtr, k=8)
         if fid_j is not None and pt_j is not None:
             j_xy = (pt_j.x(), pt_j.y())
-            # Pilih sumber murni terdekat (prioritaskan Tiang hanya jika selisih <= 2.0 m)
             if not tiang_nodes or dist_j < best_dist - 2.0:
                 best_dist = dist_j
                 best_id = id_jtr.get(fid_j, f"JTR_{fid_j}")
@@ -760,8 +730,6 @@ def buat_sltr_berantai(
 
         return best_id, best_pt, best_dist
 
-    # Hitung derajat awal pada APP eksisting (ADA) dari garis SLTR asli agar titik berderajat 1
-    # dapat meneruskan tepat 1 garis output ke APP Merah terdekat.
     ekor_eksisting: List[Tuple[Dict[str, Any], int]] = []
     ex_items: List[Dict[str, Any]] = []
     if daftar_app_eksisting:
@@ -773,6 +741,7 @@ def buat_sltr_berantai(
             ex_idx = len(ex_items)
             info_ex["idx"] = -(ex_idx + 1)
             info_ex["deg"] = 0
+            info_ex["deg_app_ke_app"] = 0
             info_ex["other_pt"] = None
             info_ex["neighbors"] = set()
             ex_items.append(info_ex)
@@ -816,12 +785,16 @@ def buat_sltr_berantai(
                             ex_items[ei0]["neighbors"].add(nbr0)
                             ex_items[ei0]["deg"] += 1
                             ex_items[ei0]["other_pt"] = p1
+                            if ei1 is not None:
+                                ex_items[ei0]["deg_app_ke_app"] += 1
                     if ei1 is not None and ei1 != ei0:
                         nbr1 = (round(p0[0] * 2), round(p0[1] * 2))
                         if nbr1 not in ex_items[ei1]["neighbors"]:
                             ex_items[ei1]["neighbors"].add(nbr1)
                             ex_items[ei1]["deg"] += 1
                             ex_items[ei1]["other_pt"] = p0
+                            if ei0 is not None:
+                                ex_items[ei1]["deg_app_ke_app"] += 1
                     if QgsGeometry is not None and QgsFeature is not None:
                         g_pl = QgsGeometry.fromPolylineXY(pl)
                         sid_v = len(geom_sltr_valid) + 1
@@ -833,15 +806,15 @@ def buat_sltr_berantai(
 
         for ex in ex_items:
             eid = ex["id_app"]
+            deg_a2a = int(ex.get("deg_app_ke_app", 0))
             if ex["deg"] == 1:
-                hasil.degree_app[eid] = {"in": 1, "out": 0, "total": 1}
+                hasil.degree_app[eid] = {"in": 1, "out": 0, "total": 1, "app_ke_app": deg_a2a}
                 if ex["other_pt"] is not None:
                     prev_pt_map[eid] = ex["other_pt"]
                 ekor_eksisting.append((ex, 1))
             elif ex["deg"] >= 2:
-                hasil.degree_app[eid] = {"in": 1, "out": 1, "total": 2}
+                hasil.degree_app[eid] = {"in": 1, "out": 1, "total": 2, "app_ke_app": deg_a2a}
             else:
-                # Cek apakah APP deg=0 benar-benar menempel pada JTR atau SLTR valid (<= 1.0 m)
                 geom_cari = ex["geom"] or (
                     QgsPointXY(ex["pt"][0], ex["pt"][1]) if QgsPointXY is not None else None
                 )
@@ -852,10 +825,9 @@ def buat_sltr_berantai(
                     else (None, None, float("inf"))
                 )
                 if dist_jtr <= 1.0 or dist_sltr <= 1.0:
-                    hasil.degree_app[eid] = {"in": 1, "out": 0, "total": 1}
+                    hasil.degree_app[eid] = {"in": 1, "out": 0, "total": 1, "app_ke_app": 0}
                     ekor_eksisting.append((ex, 1))
                 else:
-                    # Orphan Rescue: APP belum menyentuh garis mana pun, pindahkan ke target rantai
                     ex_target = {
                         "idx": len(app_items) + 1,
                         "id_app": eid,
@@ -867,11 +839,8 @@ def buat_sltr_berantai(
                         "gardu": ex.get("gardu", ""),
                     }
                     app_items.append(ex_target)
-                    hasil.degree_app[eid] = {"in": 0, "out": 0, "total": 0}
+                    hasil.degree_app[eid] = {"in": 0, "out": 0, "total": 0, "app_ke_app": 0}
 
-    # Gabungan Unified Nearest-First Priority-Queue Chaining (heapq)
-    # Semua pemilihan garis dikendalikan oleh jarak terpendek global + skor ML
-    # sehingga tidak pernah melompati titik dekat demi mengejar titik jauh.
     sisa_items = list(app_items)
     if sisa_items:
         idx_sisa = QgsSpatialIndex() if QgsSpatialIndex else None
@@ -893,7 +862,6 @@ def buat_sltr_berantai(
                 f_s.setGeometry(it["geom"])
                 idx_sisa.addFeature(f_s)
 
-        # On-the-fly ML Auto-Tuning pada dataset yang sedang dijalankan
         tuned = auto_tune_ml_runtime(
             app_items=sisa_items,
             ex_items=ex_items,
@@ -923,8 +891,7 @@ def buat_sltr_berantai(
         unvisited: Set[int] = {it["idx"] for it in sisa_items}
 
         if izinkan_bercabang:
-            # Mode Pola Master PLN: Pohon Bercabang Berurutan (AI/ML Link-Prediction Tree)
-            # Setiap node APP induk (termasuk APP eksisting di SLTR master) boleh bercabang ke >1 APP anak.
+            maks_deg_app = max(1, int(params.get("maks_degree_app", 2)))
             pq_tree: List[Tuple[float, float, int, Optional[Dict[str, Any]], str, Tuple[float, float], Dict[str, Any], int, str]] = []
             seq_t = 0
             parent_pt_tree: Dict[int, Tuple[float, float]] = {}
@@ -933,6 +900,8 @@ def buat_sltr_berantai(
 
             def _push_cabang_tree(u_it: Optional[Dict[str, Any]], u_id: str, u_pt: Tuple[float, float], u_deret: int, radius_cari: float, ketat: bool, is_app_node: bool):
                 nonlocal seq_t
+                if is_app_node and hasil.degree_app.get(u_id, {}).get("app_ke_app", 0) >= maks_deg_app:
+                    return
                 pt_prev = parent_pt_tree.get(u_it["idx"]) if (u_it is not None and "idx" in u_it) else None
                 for kid in _kandidat_tetangga(u_pt, radius_cari):
                     if kid not in unvisited:
@@ -963,7 +932,6 @@ def buat_sltr_berantai(
                     seq_t += 1
                     heapq.heappush(pq_tree, (c_edge, d_uv, seq_t, u_it, u_id, u_pt, v_it, u_deret + 1, metode_e))
 
-            # 1. APP deret=1 berakar langsung ke Tiang/JTR sumber sesuai pola DATA MASTER
             akar_d1 = []
             for it in sisa_items:
                 if gunakan_atribut_deret and it.get("deret") == 1:
@@ -973,11 +941,10 @@ def buat_sltr_berantai(
                         visited_idx.add(it["idx"])
                         deret_node[it["idx"]] = 1
                         prob_s = prediksi_probabilitas_ml(s_d, s_d, 1.0, 1.0, model_ml)
-                        _tambah_segmen(s_id, s_pt, it, 1, "ATRIBUT_DERET", skor_ml=prob_s)
+                        _tambah_segmen(s_id, s_pt, it, 1, "ATRIBUT_DERET", skor_ml=prob_s, sumber_adalah_app=False)
                         sumber_root_set.add(s_id)
                         akar_d1.append(it)
 
-            # 2. Seed dari APP eksisting yang valid menempel SLTR/JTR (boleh bercabang)
             seed_eksisting = [ex for ex, _ in ekor_eksisting]
             for ex_it in ex_items:
                 eid = ex_it["id_app"]
@@ -1015,15 +982,12 @@ def buat_sltr_berantai(
                         if len(plb) >= 2:
                             _catat_segmen_grid((plb[0].x(), plb[0].y()), (plb[-1].x(), plb[-1].y()))
 
-                # Dari node APP deret=1 atau sudah dikunjungi
                 for uid in list(visited_idx):
                     u_it = map_sisa.get(uid)
                     if u_it:
                         _push_cabang_tree(u_it, u_it["id_app"], u_it["pt"], deret_node.get(uid, 1), radius_hop, ketat, True)
-                # Dari APP eksisting di SLTR master
                 for ex_it in seed_eksisting:
                     _push_cabang_tree(ex_it, ex_it["id_app"], ex_it["pt"], int(ex_it.get("deret") or 1), radius_hop, ketat, True)
-                # Dari Tiang / JTR sumber untuk node tersisa
                 for vid in list(unvisited):
                     v_it = map_sisa[vid]
                     s_id, s_pt, s_d = anchor_cache[vid]
@@ -1042,6 +1006,8 @@ def buat_sltr_berantai(
                     vid = v_it["idx"]
                     if vid not in unvisited:
                         continue
+                    if u_it is not None and hasil.degree_app.get(str(u_id), {}).get("app_ke_app", 0) >= maks_deg_app:
+                        continue
                     kunci_cand = (str(u_id), vid)
                     if m_e != "ATRIBUT_DERET" and kunci_cand not in ditunda_silang and _ada_silang_segmen(u_pt, v_it["pt"]):
                         ditunda_silang.add(kunci_cand)
@@ -1059,7 +1025,7 @@ def buat_sltr_berantai(
                     pt_prev = parent_pt_tree.get(u_it["idx"]) if (u_it is not None and "idx" in u_it) else None
                     cos_a = hitung_keselarasan_arah(pt_prev, u_pt, v_it["pt"])
                     prob_ml = prediksi_probabilitas_ml(d_raw, d_v_src, cos_a, 1.0 if m_e == "ATRIBUT_DERET" else 0.5, model_ml)
-                    _tambah_segmen(u_id, u_pt, v_it, der_k, m_e, skor_ml=prob_ml)
+                    _tambah_segmen(u_id, u_pt, v_it, der_k, m_e, skor_ml=prob_ml, sumber_adalah_app=(u_it is not None))
                     _catat_segmen_grid(u_pt, v_it["pt"])
                     _push_cabang_tree(v_it, v_it["id_app"], v_it["pt"], der_k, radius_hop, ketat, True)
 
@@ -1068,7 +1034,6 @@ def buat_sltr_berantai(
                 p99_val = float(params.get("p99_bentangan_m", 100.0))
                 rescue_d = max(maks_jarak_sumber_m, maks_jarak_antar_app_m, p99_val, 150.0)
                 _jalankan_tree_pass(rescue_d, rescue_d, ketat=False)
-            # Pass Penuntasan Penuh: sambungkan APP jauh tersisa agar 100% tersambung ke SLTR Final
             if adaptive_rescue and unvisited:
                 _jalankan_tree_pass(10000.0, 10000.0, ketat=False)
 
@@ -1111,14 +1076,11 @@ def buat_sltr_berantai(
                 cocok_attr: bool,
                 deret_satu: bool = False,
             ) -> float:
-                # Biaya proporsional jarak tanpa potongan tetap agar titik dekat tidak pernah dilompati
                 faktor_arah = 1.0 + 0.08 * max(0.0, -cos_arah)
                 faktor_ml = 1.0 - 0.03 * prob_ml - (0.04 if (cocok_attr or deret_satu) else 0.0)
                 return jarak_eff * faktor_arah * faktor_ml
 
             def _bangun_nearest_first(radius_sumber: float, radius_hop: float, maks_len: int, ketat: bool = True):
-                # pq: (cost, d_raw, push_seq, mode, cid, left_idx, right_idx, v_item)
-                # mode 0=mulai rantai dari sumber, 1=sambung ekor, 2=sisip tengah segmen left->right
                 pq: List[Tuple[float, float, int, int, int, Any, Any, Any]] = []
                 push_seq = 0
 
@@ -1166,7 +1128,6 @@ def buat_sltr_berantai(
                     left_pt: Tuple[float, float],
                     right_item: Dict[str, Any],
                 ):
-                    """Menawarkan penyisipan titik tengah w pada segmen left -> right (menjadi left -> w -> right)."""
                     nonlocal push_seq
                     c = chains[cid]
                     if c["base_len"] + len(c["nodes"]) >= maks_len:
@@ -1301,21 +1262,17 @@ def buat_sltr_berantai(
                         _push_sisip_segmen(cid, left_idx, left_it, left_pt, v_item)
                         _push_sisip_segmen(cid, v_idx, v_item, v_item["pt"], right_it)
 
-            # Pass 1 (ketat berdasarkan kalibrasi P95 GDB)
             _bangun_nearest_first(maks_jarak_sumber_m, maks_jarak_antar_app_m, maks_deret_per_rantai, ketat=True)
 
-            # Pass 2 (Adaptive Rescue - P99 kalibrasi GDB) untuk titik ekstrem di dalam gang
             if adaptive_rescue and unvisited:
                 p99_val = float(params.get("p99_bentangan_m", 100.0))
                 rescue_dist = max(maks_jarak_sumber_m, maks_jarak_antar_app_m, p99_val, 120.0)
                 rescue_deret = max(maks_deret_per_rantai, 20)
                 _bangun_nearest_first(rescue_dist, rescue_dist, rescue_deret, ketat=False)
 
-            # Pass 3 (Penuntasan Penuh): sambungkan sisa APP sangat jauh agar 0 tanpa usulan
             if adaptive_rescue and unvisited:
                 _bangun_nearest_first(10000.0, 10000.0, max(maks_deret_per_rantai, len(app_items) + 10), ketat=False)
 
-            # Tahap perapihan geometri 2-Opt per rantai untuk menghilangkan persilangan / zigzag
             for c in chains:
                 nodes_c = c["nodes"]
                 k = len(nodes_c)
@@ -1349,7 +1306,6 @@ def buat_sltr_berantai(
                     if not improved:
                         break
 
-            # Emit segmen akhir yang telah rapi dan bebas persilangan
             for c in chains:
                 nodes_c = c["nodes"]
                 if not nodes_c:
@@ -1379,7 +1335,15 @@ def buat_sltr_berantai(
                     d_ref = d_edge if (step_idx == 0 and not c["src_is_app"]) else d_v_src
                     cos_arah = hitung_keselarasan_arah(pt_prev, cur_pt, v_item["pt"])
                     prob_ml = prediksi_probabilitas_ml(d_edge, d_ref, cos_arah, skor_attr, model_ml)
-                    _tambah_segmen(cur_id, cur_pt, v_item, deret_ke, metode_edge, skor_ml=prob_ml)
+                    _tambah_segmen(
+                        cur_id,
+                        cur_pt,
+                        v_item,
+                        deret_ke,
+                        metode_edge,
+                        skor_ml=prob_ml,
+                        sumber_adalah_app=(step_idx > 0 or bool(c["src_is_app"])),
+                    )
                     cur_id = v_item["id_app"]
                     cur_pt = v_item["pt"]
                     cur_item = v_item

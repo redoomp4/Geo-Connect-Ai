@@ -1,12 +1,3 @@
-"""Skrip benchmark performa GeoConnect-AI untuk skala 1k, 5k, dan 10k APP.
-
-Menguji kecepatan pemrosesan topologi pada data besar:
-- 1k: 1.000 APP, 500 segmen JTR, 5 Gardu
-- 5k: 5.000 APP, 2.500 segmen JTR, 20 Gardu
-- 10k: 10.000 APP, 5.000 segmen JTR, 40 Gardu
-Target: 10.000 APP + 5.000 segmen JTR selesai dalam <= 60 detik.
-"""
-
 import os
 import sys
 import time
@@ -30,11 +21,9 @@ from geoconnect_ai.core.pipeline import jalankan_pipeline
 
 
 def buat_jaringan_skala(jumlah_app: int, jumlah_jtr: int, jumlah_gardu: int):
-    """Membuat jaringan distribusi sintetis realistis dalam skala besar."""
     base_x = 480000.0
     base_y = 9860000.0
 
-    # 1. Layer Gardu
     lyr_g = QgsVectorLayer("Point?crs=EPSG:32750", "Gardu_Bench", "memory")
     pr_g = lyr_g.dataProvider()
     pr_g.addAttributes([QgsField("ID", QVariant.String, len=50)])
@@ -54,7 +43,6 @@ def buat_jaringan_skala(jumlah_app: int, jumlah_jtr: int, jumlah_gardu: int):
     pr_g.addFeatures(fitur_g)
     lyr_g.updateExtents()
 
-    # 2. Layer JTR (Pohon jaringan bercabang dari gardu)
     lyr_j = QgsVectorLayer("LineString?crs=EPSG:32750", "JTR_Bench", "memory")
     pr_j = lyr_j.dataProvider()
     pr_j.addAttributes([QgsField("ID", QVariant.String, len=50)])
@@ -73,7 +61,6 @@ def buat_jaringan_skala(jumlah_app: int, jumlah_jtr: int, jumlah_gardu: int):
             next_x = gx + dx + 50.0
             next_y = gy + dy
 
-            # Sengaja beri gap kecil (3.0 m) pada segmen awal untuk memicu snapping
             start_x = curr_x + (3.0 if si == 0 else 0.0)
             start_y = curr_y
 
@@ -91,7 +78,6 @@ def buat_jaringan_skala(jumlah_app: int, jumlah_jtr: int, jumlah_gardu: int):
     pr_j.addFeatures(fitur_j)
     lyr_j.updateExtents()
 
-    # 3. Layer APP (Tersebar di sepanjang koridor segmen garis JTR)
     lyr_a = QgsVectorLayer("Point?crs=EPSG:32750", "APP_Bench", "memory")
     pr_a = lyr_a.dataProvider()
     pr_a.addAttributes([QgsField("ID", QVariant.String, len=50)])
@@ -99,9 +85,7 @@ def buat_jaringan_skala(jumlah_app: int, jumlah_jtr: int, jumlah_gardu: int):
 
     fitur_a = []
     for ai in range(jumlah_app):
-        # Pilih endpoint acak
         ep_x, ep_y = endpoints[ai % len(endpoints)]
-        # Sebagian besar (80%) berada dalam jarak cover (0.2 m), 20% anomali (5.0 m s.d. 25.0 m)
         if ai % 5 != 0:
             offset_y = 0.2
         else:
@@ -119,7 +103,6 @@ def buat_jaringan_skala(jumlah_app: int, jumlah_jtr: int, jumlah_gardu: int):
 
 
 def uji_skenario(label: str, n_app: int, n_jtr: int, n_gardu: int):
-    """Menjalankan pengujian benchmark untuk satu skenario skala data."""
     print(f"\n{'='*65}")
     print(f" MENJALANKAN BENCHMARK: {label}")
     print(f" Parameter: {n_app:,} APP | {n_jtr:,} JTR | {n_gardu} Gardu")
@@ -146,7 +129,7 @@ def uji_skenario(label: str, n_app: int, n_jtr: int, n_gardu: int):
         proses_snapping=True,
         proses_dangling=True,
         proses_anomali_app=True,
-        proses_styling=False, # Nonaktifkan rendering UI untuk isolasi performa algoritma
+        proses_styling=False,
         proses_layer_group=False,
     )
 

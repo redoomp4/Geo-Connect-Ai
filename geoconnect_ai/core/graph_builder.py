@@ -1,24 +1,8 @@
-"""Modul pembentukan graf topologi dan analisis komponen terhubung (Union-Find).
-
-Menggunakan struktur data Disjoint-Set murni Python tanpa dependensi networkx/scipy.
-Mengidentifikasi komponen aktif berdasarkan keterhubungan dengan Gardu distribusi.
-"""
-
 from collections import defaultdict
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 
 def kunci_node(x: float, y: float, epsilon: float = 0.05) -> Tuple[float, float]:
-    """Membulatkan koordinat (x, y) dalam meter ke grid epsilon.
-
-    Args:
-        x (float): Koordinat X.
-        y (float): Koordinat Y.
-        epsilon (float): Toleransi grid node (default 0.05 meter).
-
-    Returns:
-        Tuple[float, float]: Koordinat grid terbulatkan.
-    """
     if epsilon <= 0:
         return (round(x, 6), round(y, 6))
     kx = round(x / epsilon) * epsilon
@@ -29,20 +13,17 @@ def kunci_node(x: float, y: float, epsilon: float = 0.05) -> Tuple[float, float]
 
 
 class DisjointSet:
-    """Implementasi struktur data Union-Find dengan path compression dan union by size."""
 
     def __init__(self):
         self.parent: Dict[Any, Any] = {}
         self.size: Dict[Any, int] = {}
 
     def make_set(self, item: Any):
-        """Mendaftarkan item baru ke dalam himpunan jika belum ada."""
         if item not in self.parent:
             self.parent[item] = item
             self.size[item] = 1
 
     def find(self, item: Any) -> Any:
-        """Mencari representasi akar (root) dari himpunan dengan path compression."""
         if item not in self.parent:
             self.parent[item] = item
             self.size[item] = 1
@@ -54,21 +35,18 @@ class DisjointSet:
             path.append(curr)
             curr = self.parent[curr]
 
-        # Path compression
         for node in path:
             self.parent[node] = curr
 
         return curr
 
     def union(self, item1: Any, item2: Any) -> Any:
-        """Menggabungkan dua himpunan berdasarkan ukuran (union by size)."""
         root1 = self.find(item1)
         root2 = self.find(item2)
 
         if root1 == root2:
             return root1
 
-        # Gabungkan himpunan yang lebih kecil ke yang lebih besar
         if self.size[root1] < self.size[root2]:
             root1, root2 = root2, root1
 
@@ -77,11 +55,9 @@ class DisjointSet:
         return root1
 
     def connected(self, item1: Any, item2: Any) -> bool:
-        """Memeriksa apakah dua item berada dalam komponen yang sama."""
         return self.find(item1) == self.find(item2)
 
     def get_components(self) -> Dict[Any, Set[Any]]:
-        """Mengembalikan mapping akar -> himpunan semua anggota dalam komponen."""
         comps = defaultdict(set)
         for item in list(self.parent.keys()):
             root = self.find(item)
@@ -90,10 +66,6 @@ class DisjointSet:
 
 
 def ekstrak_ujung_segmen(segmen: Any) -> Optional[Tuple[Tuple[float, float], Tuple[float, float], float, Any]]:
-    """Mengekstrak koordinat titik awal, titik akhir, panjang, dan id dari segmen.
-
-    Mendukung dict murni Python maupun objek QgsFeature garis.
-    """
     if isinstance(segmen, dict):
         p1 = segmen["start"]
         p2 = segmen["end"]
@@ -101,7 +73,6 @@ def ekstrak_ujung_segmen(segmen: Any) -> Optional[Tuple[Tuple[float, float], Tup
         sid = segmen.get("id", id(segmen))
         return (p1, p2, panjang, sid)
 
-    # Objek QgsFeature
     if hasattr(segmen, "geometry"):
         geom = segmen.geometry()
         if geom is None or geom.isNull() or geom.isEmpty():
@@ -109,7 +80,6 @@ def ekstrak_ujung_segmen(segmen: Any) -> Optional[Tuple[Tuple[float, float], Tup
         panjang = geom.length() if hasattr(geom, "length") else 0.0
         sid = segmen.id() if hasattr(segmen, "id") else id(segmen)
 
-        # Ambil titik pertama dan terakhir dengan aman untuk LineString & MultiLineString
         is_multi = hasattr(geom, "isMultipart") and geom.isMultipart()
         if not is_multi and hasattr(geom, "asPolyline"):
             try:
@@ -134,7 +104,6 @@ def ekstrak_ujung_segmen(segmen: Any) -> Optional[Tuple[Tuple[float, float], Tup
             except Exception:
                 pass
 
-        # Fallback melalui vertex(0) dan vertex(n-1)
         if hasattr(geom, "vertexAtOffset"):
             try:
                 v_start = geom.vertexAtOffset(0)
@@ -147,7 +116,6 @@ def ekstrak_ujung_segmen(segmen: Any) -> Optional[Tuple[Tuple[float, float], Tup
 
 
 def ekstrak_semua_vertex_segmen(segmen: Any) -> List[Tuple[float, float]]:
-    """Mengekstrak seluruh vertex (termasuk vertex tengah untuk T-junction) dari segmen garis."""
     if isinstance(segmen, dict):
         hasil = []
         if "start" in segmen and segmen["start"] is not None:
@@ -182,7 +150,6 @@ def ekstrak_semua_vertex_segmen(segmen: Any) -> List[Tuple[float, float]]:
 
 
 def ekstrak_titik_gardu(gardu: Any) -> Optional[Tuple[Tuple[float, float], Any]]:
-    """Mengekstrak koordinat (x, y) dan id dari objek Gardu."""
     if isinstance(gardu, dict):
         pos = gardu.get("pos") or gardu.get("coord")
         gid = gardu.get("id", id(gardu))
@@ -205,23 +172,12 @@ def bangun_graf(
     daftar_gardu: Optional[List[Any]] = None,
     epsilon: float = 0.05,
 ) -> Dict[str, Any]:
-    """Membangun representasi graf jaringan dan DisjointSet keterhubungan.
-
-    Args:
-        daftar_segmen: Kumpulan segmen JTR.
-        daftar_gardu: Kumpulan titik Gardu distribusi.
-        epsilon: Toleransi grid node (default 0.05 meter).
-
-    Returns:
-        Dict[str, Any]: Graf berisi disjoint_set, adj, node_gardu, node_segmen, dll.
-    """
     uf = DisjointSet()
     adj = defaultdict(list)
     node_to_segmen = defaultdict(set)
     segmen_info = {}
     node_gardu = defaultdict(set)
 
-    # 1. Daftarkan Gardu ke grid node
     if daftar_gardu:
         for g in daftar_gardu:
             res_g = ekstrak_titik_gardu(g)
@@ -231,7 +187,6 @@ def bangun_graf(
                 uf.make_set(k_g)
                 node_gardu[k_g].add(gid)
 
-    # 2. Proses segmen JTR
     for s in daftar_segmen:
         res_s = ekstrak_ujung_segmen(s)
         if res_s is None:
@@ -274,11 +229,6 @@ def bangun_graf(
 
 
 def cari_connected_components(graf: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Mencari semua komponen terhubung (connected components) dalam graf.
-
-    Returns:
-        List[Dict[str, Any]]: Daftar komponen terhubung dengan atribut lengkap.
-    """
     uf: DisjointSet = graf["disjoint_set"]
     node_gardu = graf["node_gardu"]
     segmen_info = graf["segmen_info"]
@@ -322,19 +272,6 @@ def tandai_komponen_aktif(
     daftar_komponen: Optional[List[Dict[str, Any]]] = None,
     log_cb=None,
 ) -> Tuple[Set[int], Set[Any]]:
-    """Menandai komponen terhubung yang aktif (menyentuh Gardu).
-
-    Jika tidak ada komponen yang menyentuh Gardu sama sekali, fallback
-    ke komponen terbesar dan catat peringatan log.
-
-    Args:
-        graf: Objek graf hasil `bangun_graf`.
-        daftar_komponen: Hasil `cari_connected_components` (opsional dihitung otomatis).
-        log_cb: Callback opsional untuk mencatat log peringatan.
-
-    Returns:
-        Tuple[Set[int], Set[Any]]: (Set ID komponen aktif, Set ID segmen aktif).
-    """
     if daftar_komponen is None:
         daftar_komponen = cari_connected_components(graf)
 
@@ -346,7 +283,6 @@ def tandai_komponen_aktif(
             aktif_comp_ids.add(comp["id_komponen"])
             aktif_segmen_ids.update(comp["segmen_ids"])
 
-    # Fallback ke komponen terbesar jika tidak ada yang menyentuh Gardu
     if not aktif_comp_ids and daftar_komponen:
         pesan = (
             "PERINGATAN: Tidak ada komponen jaringan yang terhubung ke Gardu! "
@@ -355,7 +291,6 @@ def tandai_komponen_aktif(
         if log_cb:
             log_cb(pesan)
 
-        # Cari komponen terbesar berdasarkan panjang total atau jumlah segmen
         komp_terbesar = max(
             daftar_komponen,
             key=lambda c: (c["panjang_total"], c["jumlah_segmen"]),
